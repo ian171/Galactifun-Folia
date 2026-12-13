@@ -47,7 +47,7 @@ bukkit {
     description = "Space addon for Slimefun - Folia Compatible"
     main = "io.github.addoncommunity.galactifun.Galactifun"
     version = project.version.toString()
-    authors = listOf("Seggan", "Mooy1", "GallowsDove", "ProfElements")
+    authors = listOf("Seggan", "Mooy1", "GallowsDove", "ProfElements","Chen")
     apiVersion = "1.20"
     foliaSupported = true
     softDepend = listOf("ClayTech", "BentoBox")

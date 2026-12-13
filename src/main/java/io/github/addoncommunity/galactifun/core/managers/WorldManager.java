@@ -69,6 +69,7 @@ import io.github.thebusybiscuit.slimefun4.api.events.GEOResourceGenerationEvent;
 import io.github.thebusybiscuit.slimefun4.api.events.WaypointCreateEvent;
 import io.github.thebusybiscuit.slimefun4.api.geo.GEOResource;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.items.ItemUtils;
 import io.github.thebusybiscuit.slimefun4.libraries.paperlib.PaperLib;
@@ -322,7 +323,10 @@ public final class WorldManager implements Listener {
                 e.setDropItems(false);
                 List<ItemStack> drops = new ArrayList<>();
                 drops.add(item.clone());
-                item.getItem().callItemHandler(BlockBreakHandler.class, h -> h.onPlayerBreak(e, item, drops));
+                SlimefunItem mappedItem = item.getItem();
+                if (mappedItem != null) {
+                    mappedItem.callItemHandler(BlockBreakHandler.class, h -> h.onPlayerBreak(e, item, drops));
+                }
                 for (ItemStack drop : drops) {
                     w.dropItemNaturally(b.getLocation().add(0.5, 0, 0.5), drop);
                 }

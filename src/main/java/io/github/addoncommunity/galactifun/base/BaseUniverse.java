@@ -23,6 +23,8 @@ import io.github.addoncommunity.galactifun.api.universe.types.StarSystemType;
 import io.github.addoncommunity.galactifun.api.worlds.AlienWorld;
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.base.universe.Mars;
+import io.github.addoncommunity.galactifun.base.universe.Mercury;
+import io.github.addoncommunity.galactifun.base.universe.Ceres;
 import io.github.addoncommunity.galactifun.base.universe.Venus;
 import io.github.addoncommunity.galactifun.base.universe.earth.Earth;
 import io.github.addoncommunity.galactifun.base.universe.earth.EarthOrbit;
@@ -71,6 +73,19 @@ public final class BaseUniverse {
                     .add(Gas.HELIUM, 10)
                     .build(),
             Gravity.metersPerSec(24.79)
+    );
+    public static final AlienWorld CERES = new Ceres(
+            "&7Ceres",
+            PlanetaryType.FROZEN,
+            Orbit.kilometers(413_700_000L, 4.6),
+            SOLAR_SYSTEM,
+            new ItemStack(Material.CALCITE),
+            DayCycle.hours(9),
+            new AtmosphereBuilder()
+                    .setPressure(0)
+                    .addEffect(AtmosphericEffect.COLD, 2)
+                    .build(),
+            Gravity.metersPerSec(0.27)
     );
     public static final AlienWorld IO = new Io(
             "&6Io",
@@ -147,6 +162,20 @@ public final class BaseUniverse {
                     .build(),
             Gravity.metersPerSec(8.87)
     );
+    public static final AlienWorld MERCURY = new Mercury(
+            "&6Mercury",
+            PlanetaryType.TERRESTRIAL,
+            Orbit.kilometers(57_909_050L, 88),
+            SOLAR_SYSTEM,
+            new ItemStack(Material.TUFF),
+            DayCycle.days(58),
+            new AtmosphereBuilder()
+                    .setPressure(0)
+                    .addEffect(AtmosphericEffect.HEAT, 7)
+                    .addEffect(AtmosphericEffect.COLD, 3)
+                    .build(),
+            Gravity.metersPerSec(3.7)
+    );
     public static final AlienWorld THE_MOON = new TheMoon(
             "The Moon",
             PlanetaryType.TERRESTRIAL,
@@ -212,6 +241,8 @@ public final class BaseUniverse {
         TITAN.addSpecies(BaseAlien.LEECH, BaseAlien.TITAN, BaseAlien.TITAN_KING, BaseAlien.SKYWHALE);
 
         VENUS.register(galactifun);
+        MERCURY.register(galactifun);
+        CERES.register(galactifun);
         IO.register(galactifun);
         EUROPA.register(galactifun);
         EARTH.register(galactifun);
