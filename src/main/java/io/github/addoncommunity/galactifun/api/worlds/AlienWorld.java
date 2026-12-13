@@ -12,8 +12,8 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-import org.apache.commons.lang.Validate;
 import org.bukkit.GameMode;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -78,7 +78,10 @@ public abstract class AlienWorld extends PlanetaryWorld {
         String worldName = "world_galactifun_" + this.id;
 
         // Load or create world
-        World world = new WorldCreator(worldName)
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            try {
+                world = new WorldCreator(worldName)
                 .generator(replaceChunkGenerator(new ChunkGenerator() {
 
                     @Nullable
@@ -120,8 +123,17 @@ public abstract class AlienWorld extends PlanetaryWorld {
                 }))
                 .environment(atmosphere().environment())
                 .createWorld();
+            } catch (UnsupportedOperationException exception) {
+                Galactifun.log(Level.SEVERE, "This server does not support creating worlds from plugins. "
+                        + "Pre-load " + worldName + " before enabling Galactifun.");
+                return null;
+            }
+        }
 
-        Validate.notNull(world, "There was an error loading the world for " + worldName);
+        if (world == null) {
+            Galactifun.log(Level.SEVERE, "Could not load planet world " + worldName + ".");
+            return null;
+        }
 
         if (world.getEnvironment() == World.Environment.THE_END) {
             // Prevents ender dragon spawn using portal, surrounds portal with bedrock
@@ -245,14 +257,18 @@ public abstract class AlienWorld extends PlanetaryWorld {
 
         // player effects
         for (Player p : world.getPlayers()) {
-            gravity().applyGravity(p);
-            if (p.getGameMode() == GameMode.SURVIVAL) {
-                applyEffects(p);
-            }
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntity(
+                    Galactifun.getInstance(), p, () -> {
+                        if (p.getWorld() != world) return;
+                        gravity().applyGravity(p);
+                        if (p.getGameMode() == GameMode.SURVIVAL) applyEffects(p);
+                    });
         }
 
-        // time
-        dayCycle().tick(world);
+        if (io.github.addoncommunity.galactifun.util.FoliaScheduler.isFolia()) {
+            tickRegionalSpawns(world);
+            return;
+        }
 
         // mob spawns
         if (!this.species.isEmpty() && !world.getPlayers().isEmpty()) {
@@ -278,6 +294,55 @@ public abstract class AlienWorld extends PlanetaryWorld {
                 }
             }
         }
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean spawnCycleRunning =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    private void tickRegionalSpawns(World world) {
+        if (species.isEmpty()) return;
+        int max = world.getPlayers().size() * Galactifun.worldManager().maxAliensPerPlayer();
+        if (max == 0) return;
+        if (!spawnCycleRunning.compareAndSet(false, true)) return;
+        org.bukkit.Chunk[] chunks = world.getLoadedChunks();
+        java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(max);
+        java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger(1);
+        Runnable spawn = () -> {
+            java.util.concurrent.atomic.AtomicInteger regions =
+                    new java.util.concurrent.atomic.AtomicInteger(chunks.length);
+            if (chunks.length == 0) spawnCycleRunning.set(false);
+            for (org.bukkit.Chunk chunk : chunks) {
+                org.bukkit.Location location = new org.bukkit.Location(world, chunk.getX() << 4, 0, chunk.getZ() << 4);
+                io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(
+                        Galactifun.getInstance(), location, () -> {
+                            try {
+                            if (!world.isChunkLoaded(chunk.getX(), chunk.getZ())) return;
+                            java.util.List<Alien<?>> candidates = new java.util.ArrayList<>(species);
+                            java.util.Collections.shuffle(candidates, ThreadLocalRandom.current());
+                            for (Alien<?> alien : candidates) {
+                                if (remaining.getAndDecrement() <= 0) {
+                                    remaining.incrementAndGet();
+                                    return;
+                                }
+                                if (!alien.attemptSpawnInChunk(ThreadLocalRandom.current(), world,
+                                        chunk.getX(), chunk.getZ())) remaining.incrementAndGet();
+                            }
+                            } finally {
+                                if (regions.decrementAndGet() == 0) spawnCycleRunning.set(false);
+                            }
+                        });
+            }
+        };
+        for (org.bukkit.entity.Entity entity : Galactifun.alienManager().loadedAliens()) {
+            pending.incrementAndGet();
+            if (entity.getScheduler().run(Galactifun.getInstance(), task -> {
+                if (entity.isValid() && entity.getWorld() == world) remaining.decrementAndGet();
+                if (pending.decrementAndGet() == 0) spawn.run();
+            }, () -> {
+                if (pending.decrementAndGet() == 0) spawn.run();
+            }) == null && pending.decrementAndGet() == 0) spawn.run();
+        }
+        if (pending.decrementAndGet() == 0) spawn.run();
     }
 
 }

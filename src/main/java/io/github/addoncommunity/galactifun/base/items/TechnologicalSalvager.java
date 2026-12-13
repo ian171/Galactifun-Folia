@@ -13,8 +13,8 @@ import org.bukkit.inventory.ItemStack;
 
 import io.github.addoncommunity.galactifun.api.items.Relic;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
-import io.github.mooy1.infinitylib.machines.AbstractMachineBlock;
-import io.github.mooy1.infinitylib.machines.MenuBlock;
+import io.github.addoncommunity.galactifun.core.machines.AbstractMachineBlock;
+import io.github.addoncommunity.galactifun.core.machines.MenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;

@@ -8,7 +8,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 import lombok.Getter;
 
-import org.apache.commons.lang.Validate;
+import org.apache.commons.lang3.Validate;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -67,7 +67,7 @@ public class Alien<T extends Mob> {
         PersistentDataAPI.setString(mob, this.alienManager.key(), this.id);
         this.alienManager.addAlien(mob.getUniqueId());
 
-        Objects.requireNonNull(mob.getAttribute(Attribute.GENERIC_MAX_HEALTH)).setBaseValue(this.maxHealth);
+        Objects.requireNonNull(mob.getAttribute(Attribute.MAX_HEALTH)).setBaseValue(this.maxHealth);
         mob.setHealth(this.maxHealth);
         mob.setCustomName(this.name);
         mob.setCustomNameVisible(true);
@@ -107,6 +107,16 @@ public class Alien<T extends Mob> {
             }
         }
         return spawned;
+    }
+
+    public final boolean attemptSpawnInChunk(Random random, World world, int chunkX, int chunkZ) {
+        if (random.nextDouble() * 100 > spawnChance) return false;
+        int x = random.nextInt(16) + (chunkX << 4);
+        int z = random.nextInt(16) + (chunkZ << 4);
+        Block block = world.getHighestBlockAt(x, z).getRelative(0, 1, 0);
+        if (!block.getType().isAir() || !canSpawnInLightLevel(block.getLightLevel())) return false;
+        spawn(block.getLocation().add(0, getSpawnHeightOffset(), 0), world);
+        return true;
     }
 
     public final void onEntityTick(@Nonnull LivingEntity mob) {

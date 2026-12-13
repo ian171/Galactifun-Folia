@@ -13,21 +13,21 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import io.github.addoncommunity.galactifun.util.Util;
-import io.github.mooy1.infinitylib.commands.SubCommand;
+import io.github.addoncommunity.galactifun.core.command.SubCommand;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.blocks.BlockPosition;
 
 public final class SealedCommand extends SubCommand {
 
     public SealedCommand() {
-        super("sealed", "Checks if the area is sealed", false);
+        super("sealed", "Checks if the area is sealed", "/galactifun sealed <range>");
     }
 
     @Override
-    public void execute(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
-        if (!(commandSender instanceof Player p)) return;
+    public boolean onCommand(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+        if (!(commandSender instanceof Player p)) return false;
         if (strings.length != 1) {
             p.sendMessage(ChatColor.RED + "Usage: /galactifun sealed <range>");
-            return;
+            return false;
         }
 
         int range;
@@ -35,13 +35,13 @@ public final class SealedCommand extends SubCommand {
         try {
             range = Integer.parseInt(strings[0]);
         } catch (NumberFormatException e) {
-            p.sendMessage(ChatColor.RED + "Range must be an integer between 1 and " + Galactifun.instance().getConfig().getInt("other.sealed-command-max-range"));
-            return;
+            p.sendMessage(ChatColor.RED + "Range must be an integer between 1 and " + Galactifun.getInstance().getConfig().getInt("other.sealed-command-max-range"));
+            return false;
         }
 
-        if (range < 1 || range > Galactifun.instance().getConfig().getInt("other.sealed-command-max-range")) {
-            p.sendMessage(ChatColor.RED + "Range must be an integer between 1 and " + Galactifun.instance().getConfig().getInt("other.sealed-command-max-range"));
-            return;
+        if (range < 1 || range > Galactifun.getInstance().getConfig().getInt("other.sealed-command-max-range")) {
+            p.sendMessage(ChatColor.RED + "Range must be an integer between 1 and " + Galactifun.getInstance().getConfig().getInt("other.sealed-command-max-range"));
+            return false;
         }
 
         double time = System.nanoTime();
@@ -54,11 +54,13 @@ public final class SealedCommand extends SubCommand {
         }
 
         p.sendMessage(Util.timeSince(time));
+        return true;
     }
 
     @Override
-    public void complete(@Nonnull CommandSender commandSender, @Nonnull String[] strings, @Nonnull List<String> list) {
-
+    @Nonnull
+    public List<String> onTabComplete(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+        return List.of();
     }
 
 }

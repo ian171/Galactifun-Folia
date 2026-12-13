@@ -30,16 +30,19 @@ import io.github.addoncommunity.galactifun.core.commands.StructureCommand;
 import io.github.addoncommunity.galactifun.core.managers.AlienManager;
 import io.github.addoncommunity.galactifun.core.managers.ProtectionManager;
 import io.github.addoncommunity.galactifun.core.managers.WorldManager;
-import io.github.mooy1.infinitylib.common.Scheduler;
-import io.github.mooy1.infinitylib.core.AbstractAddon;
-import io.github.mooy1.infinitylib.metrics.bukkit.Metrics;
+import io.github.addoncommunity.galactifun.core.command.CommandManager;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
+import io.github.addoncommunity.galactifun.util.Metrics;
+import org.bukkit.NamespacedKey;
+import org.bukkit.plugin.java.JavaPlugin;
+import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
 import io.github.thebusybiscuit.slimefun4.api.MinecraftVersion;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.updater.BlobBuildUpdater;
 import io.github.thebusybiscuit.slimefun4.libraries.paperlib.PaperLib;
 
 
-public final class Galactifun extends AbstractAddon {
+public final class Galactifun extends JavaPlugin implements SlimefunAddon {
 
     @Getter
     private static Galactifun instance;
@@ -49,16 +52,35 @@ public final class Galactifun extends AbstractAddon {
     private AlienManager alienManager;
     private WorldManager worldManager;
     private ProtectionManager protectionManager;
+    private CommandManager commandManager;
 
     private boolean shouldDisable = false;
 
     public Galactifun() {
-        super("Slimefun-Addon-Community", "Galactifun", "master", "auto-update");
+        super();
     }
 
     public Galactifun(JavaPluginLoader loader, PluginDescriptionFile description, File dataFolder, File file) {
-        super(loader, description, dataFolder, file, "Slimefun-Addon-Community", "Galactifun", "master", "auto-update");
+        super(loader, description, dataFolder, file);
         isTest = true;
+    }
+
+    public static NamespacedKey createKey(String key) {
+        return new NamespacedKey(instance, key);
+    }
+
+    public static Galactifun getInstance() {
+        return instance;
+    }
+
+    public String getPluginVersion() {
+        return getDescription().getVersion();
+    }
+
+    public static void log(Level level, String... messages) {
+        for (String message : messages) {
+            instance.getLogger().log(level, message);
+        }
     }
 
     public static AlienManager alienManager() {
@@ -74,8 +96,9 @@ public final class Galactifun extends AbstractAddon {
     }
 
     @Override
-    protected void enable() {
+    public void onEnable() {
         instance = this;
+        saveDefaultConfig();
 
         if (!isTest) {
             if (!PaperLib.isPaper()) {
@@ -116,45 +139,57 @@ public final class Galactifun extends AbstractAddon {
         this.worldManager = new WorldManager(this);
         this.protectionManager = new ProtectionManager();
 
-        BaseAlien.setup(this.alienManager);
-        if (!isTest) {
-            BaseUniverse.setup(this);
+        Runnable registerContent = () -> {
+            BaseAlien.setup(this.alienManager);
+            if (!isTest) {
+                BaseUniverse.setup(this);
+            }
+            CoreItemGroup.setup(this);
+            BaseMats.setup();
+            BaseItems.setup(this);
+            io.github.addoncommunity.galactifun.api.items.spacesuit.SpaceSuitProfile.start(this);
+        };
+        if (io.github.addoncommunity.galactifun.util.FoliaScheduler.isCanvas()) {
+            getLogger().info("Canvas detected, registering worlds and addon content on the global region scheduler.");
+            FoliaScheduler.run(this, registerContent);
+        } else {
+            registerContent.run();
         }
-        CoreItemGroup.setup(this);
-        BaseMats.setup();
-        BaseItems.setup(this);
 
         // log after startup
-        Scheduler.run(() -> log(Level.INFO,
-                "################# Galactifun " + getPluginVersion() + " #################",
-                "",
-                "Galactifun is open source, you can contribute or report bugs at: ",
-                getBugTrackerURL(),
-                "Join the Slimefun Addon Community Discord: discord.gg/SqD3gg5SAU",
-                "",
-                "###################################################"
-        ));
+        FoliaScheduler.run(this, () -> {
+            getLogger().info("################# Galactifun " + getPluginVersion() + " #################");
+            getLogger().info("");
+            getLogger().info("Galactifun is open source, you can contribute or report bugs at: ");
+            getLogger().info(getBugTrackerURL());
+            getLogger().info("Join the Slimefun Addon Community Discord: discord.gg/SqD3gg5SAU");
+            getLogger().info("");
+            getLogger().info("###################################################");
+        });
 
-        getAddonCommand()
+        // Setup command manager
+        this.commandManager = new CommandManager(this, "galactifun");
+        commandManager
                 .addSub(new GalactiportCommand())
                 .addSub(new AlienSpawnCommand())
                 .addSub(new AlienRemoveCommand())
                 .addSub(new StructureCommand(this))
                 .addSub(new SealedCommand())
                 .addSub(new EffectsCommand());
+        commandManager.register();
     }
 
     @Override
-    protected void disable() {
+    public void onDisable() {
         if (shouldDisable) return;
 
-        this.alienManager.onDisable();
+        if (this.alienManager != null) this.alienManager.onDisable();
+        io.github.addoncommunity.galactifun.api.items.spacesuit.SpaceSuitProfile.clear();
 
         // Do this last
         instance = null;
     }
 
-    @Override
     public void load() {
         if (!isTest) {
             // Default to not logging world settings
@@ -174,6 +209,17 @@ public final class Galactifun extends AbstractAddon {
         }
 
         return null;
+    }
+
+    @Nonnull
+    @Override
+    public JavaPlugin getJavaPlugin() {
+        return this;
+    }
+
+    @Override
+    public String getBugTrackerURL() {
+        return "https://github.com/Slimefun-Addon-Community/Galactifun/issues";
     }
 
 }

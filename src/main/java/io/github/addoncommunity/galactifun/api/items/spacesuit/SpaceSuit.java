@@ -15,7 +15,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import io.github.addoncommunity.galactifun.Galactifun;
-import io.github.mooy1.infinitylib.common.StackUtils;
+import io.github.addoncommunity.galactifun.util.StackHelper;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
@@ -72,7 +72,7 @@ public class SpaceSuit extends SlimefunItem implements ProtectiveArmor {
     }
 
     public static int getOxygen(ItemStack item, ItemMeta meta, int change) {
-        SpaceSuit suit = SPACE_SUITS.get(StackUtils.getId(meta));
+        SpaceSuit suit = SPACE_SUITS.get(io.github.addoncommunity.galactifun.util.StackHelper.getId(meta));
         if (suit == null) {
             return 0;
         }

@@ -15,7 +15,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
 import com.destroystokyo.paper.entity.ai.GoalType;
 import io.github.addoncommunity.galactifun.Galactifun;
-import io.github.mooy1.infinitylib.common.Events;
+
 
 /**
  * Flees if attacked in the last {@code fleeTicks} ticks
@@ -30,7 +30,7 @@ public final class FleeGoal<T extends Mob> extends AlienBehavior<T> implements L
         this.fleeTicks = fleeTicks;
 
         // Todo dont register a new listener for every alien, move to alien manager
-        Events.registerListener(this);
+        org.bukkit.Bukkit.getPluginManager().registerEvents(this, Galactifun.getInstance());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

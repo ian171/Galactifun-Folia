@@ -23,9 +23,9 @@ import io.github.addoncommunity.galactifun.api.items.Rocket;
 import io.github.addoncommunity.galactifun.base.BaseItems;
 import io.github.addoncommunity.galactifun.util.BSUtils;
 import io.github.addoncommunity.galactifun.util.Util;
-import io.github.mooy1.infinitylib.common.PersistentType;
-import io.github.mooy1.infinitylib.common.StackUtils;
-import io.github.mooy1.infinitylib.machines.TickingMenuBlock;
+import io.github.addoncommunity.galactifun.util.PersistentDataHelper;
+import io.github.addoncommunity.galactifun.util.StackHelper;
+import io.github.addoncommunity.galactifun.core.machines.TickingMenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.events.PlayerRightClickEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -82,7 +82,7 @@ public final class LaunchPadCore extends TickingMenuBlock {
         if (fuel < rocket.fuelCapacity()) {
             ItemStack fuelItem = menu.getItemInSlot(FUEL_SLOT);
             if (fuelItem != null) {
-                String id = StackUtils.getIdOrType(fuelItem);
+                String id = io.github.addoncommunity.galactifun.util.StackHelper.getIdOrType(fuelItem);
 
                 if ((string == null || id.equals(string)) && rocket.allowedFuels().containsKey(id)) {
                     menu.consumeItem(FUEL_SLOT);
@@ -96,7 +96,7 @@ public final class LaunchPadCore extends TickingMenuBlock {
 
         Skull skull = (Skull) b.getState();
         PersistentDataContainer container = skull.getPersistentDataContainer();
-        List<ItemStack> cargo = container.getOrDefault(Rocket.CARGO_KEY, PersistentType.ITEM_STACK_LIST, new ArrayList<>());
+        List<ItemStack> cargo = container.getOrDefault(Rocket.CARGO_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST, new ArrayList<>());
         if (cargo.size() < rocket.storageCapacity()) {
             for (int i : INVENTORY_SLOTS) {
                 ItemStack item = menu.getItemInSlot(i);
@@ -120,7 +120,7 @@ public final class LaunchPadCore extends TickingMenuBlock {
             }
         }
 
-        container.set(Rocket.CARGO_KEY, PersistentType.ITEM_STACK_LIST, cargo);
+        container.set(Rocket.CARGO_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST, cargo);
         skull.update();
     }
 

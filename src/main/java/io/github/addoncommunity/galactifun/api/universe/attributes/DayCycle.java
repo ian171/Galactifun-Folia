@@ -6,7 +6,7 @@ import lombok.Getter;
 
 import org.bukkit.GameRule;
 import org.bukkit.World;
-import org.apache.commons.lang.Validate;
+import org.apache.commons.lang3.Validate;
 
 /**
  * Represents the amount of sunlight a celestial object s
@@ -89,7 +89,11 @@ public final class DayCycle {
     public void applyEffects(@Nonnull World world) {
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         if (this.startTime != -1) {
-            world.setTime(this.startTime);
+            try {
+                world.setTime(this.startTime);
+            } catch (IllegalArgumentException ignored) {
+                // Canvas custom dimensions may not expose a world clock.
+            }
         }
     }
 
@@ -98,7 +102,11 @@ public final class DayCycle {
      */
     public void tick(@Nonnull World world) {
         if (this.perFiveSeconds != 0) {
-            world.setTime(world.getTime() + this.perFiveSeconds);
+            try {
+                world.setTime(world.getTime() + this.perFiveSeconds);
+            } catch (IllegalArgumentException ignored) {
+                // Canvas custom dimensions may not expose a world clock.
+            }
         }
     }
 

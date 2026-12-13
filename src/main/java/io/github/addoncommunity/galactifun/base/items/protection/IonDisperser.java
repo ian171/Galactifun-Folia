@@ -44,4 +44,10 @@ public final class IonDisperser extends ProtectingBlock {
         return this.getEnergyRequirement() * 2;
     }
 
+    @Nonnull
+    @Override
+    protected String getMenuTitle() {
+        return "Ion Disperser";
+    }
+
 }

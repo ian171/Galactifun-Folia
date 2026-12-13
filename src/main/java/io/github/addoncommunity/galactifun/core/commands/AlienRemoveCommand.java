@@ -13,17 +13,17 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import io.github.addoncommunity.galactifun.Galactifun;
-import io.github.mooy1.infinitylib.commands.SubCommand;
+import io.github.addoncommunity.galactifun.core.command.SubCommand;
 
 public class AlienRemoveCommand extends SubCommand {
     public AlienRemoveCommand() {
-        super("remove", "Removes an alien based on uuid", true);
+        super("remove", "Removes an alien based on uuid", "/galactifun remove <uuid|all>");
     }
 
     @Override
-    public void execute(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+    public boolean onCommand(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
         if (!(commandSender instanceof Player p) || strings.length != 1) {
-            return;
+            return false;
         }
 
         if (strings[0].equalsIgnoreCase("all")) {
@@ -33,7 +33,7 @@ public class AlienRemoveCommand extends SubCommand {
                     entity.remove();
                 }
             }
-            return;
+            return true;
         }
 
         try {
@@ -45,19 +45,29 @@ public class AlienRemoveCommand extends SubCommand {
             }
 
             entity.remove();
+            return true;
         } catch (IllegalArgumentException ignored) {
             p.sendMessage(ChatColor.RED + "Invalid UUID!");
+            return false;
         }
     }
 
     @Override
-    public void complete(@Nonnull CommandSender commandSender, @Nonnull String[] strings, @Nonnull List<String> ids) {
+    @Nonnull
+    public List<String> onTabComplete(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+        List<String> ids = new java.util.ArrayList<>();
         if (strings.length == 1) {
             ids.add("all");
             for (UUID uuid : new HashSet<>(Galactifun.alienManager().alienIds())) {
                 ids.add(uuid.toString());
             }
         }
+        return ids;
+    }
+
+    @Override
+    public boolean hasPermission(@Nonnull CommandSender sender) {
+        return sender.hasPermission("galactifun.command.remove") || sender.isOp();
     }
 
 }

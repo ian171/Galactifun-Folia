@@ -63,8 +63,7 @@ import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.base.BaseUniverse;
 import io.github.addoncommunity.galactifun.base.universe.earth.Earth;
 import io.github.addoncommunity.galactifun.util.ChunkStorage;
-import io.github.mooy1.infinitylib.common.Events;
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.api.events.ExplosiveToolBreakBlocksEvent;
 import io.github.thebusybiscuit.slimefun4.api.events.GEOResourceGenerationEvent;
 import io.github.thebusybiscuit.slimefun4.api.events.WaypointCreateEvent;
@@ -87,16 +86,20 @@ public final class WorldManager implements Listener {
     private final YamlConfiguration config;
     private final YamlConfiguration defaultConfig;
 
-    private final Map<UUID, Integer> respawnTimes = new HashMap<>();
-    private final Map<UUID, Long> lastDeaths = new HashMap<>();
-    private final Map<UUID, Long> oxygenDamage = new HashMap<>();
+    private final Map<UUID, Integer> respawnTimes = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastDeaths = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, Long> oxygenDamage = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private final Galactifun galactifun;
 
     public WorldManager(Galactifun galactifun) {
-        this.maxAliensPerPlayer = galactifun.getConfig().getInt("aliens.max-per-player", 4, 64);
+        this.galactifun = galactifun;
+        int maxAliensConfig = galactifun.getConfig().getInt("aliens.max-per-player");
+        this.maxAliensPerPlayer = Math.max(4, Math.min(maxAliensConfig, 64));
 
-        Events.registerListener(this);
-        Scheduler.repeat(100, () -> this.alienWorlds.values().forEach(AlienWorld::tickWorld));
-        Scheduler.repeat(20, this::tickOxygen);
+        Bukkit.getPluginManager().registerEvents(this, galactifun);
+        FoliaScheduler.runTimer(galactifun, () -> this.alienWorlds.values().forEach(AlienWorld::tickWorld), 100, 100);
+        FoliaScheduler.runTimer(galactifun, this::tickOxygen, 20, 20);
 
         File configFile = new File("plugins/Galactifun", "worlds.yml");
         this.config = new YamlConfiguration();
@@ -113,7 +116,7 @@ public final class WorldManager implements Listener {
         }
 
         // Save the config after startup
-        Scheduler.run(() -> {
+        FoliaScheduler.run(galactifun, () -> {
             try {
                 this.config.options().copyDefaults(true);
                 this.config.save(configFile);
@@ -146,6 +149,11 @@ public final class WorldManager implements Listener {
 
     private void tickOxygen() {
         for (Player p : Bukkit.getOnlinePlayers()) {
+            FoliaScheduler.runAtEntity(galactifun, p, () -> tickOxygen(p));
+        }
+    }
+
+    private void tickOxygen(Player p) {
             if (p.getGameMode() == GameMode.SURVIVAL) {
                 PlanetaryWorld world = spaceWorlds.get(p.getWorld());
                 if (world != null
@@ -154,13 +162,23 @@ public final class WorldManager implements Listener {
                         && !SpaceSuitProfile.get(p).consumeOxygen(20)
                         && !p.isDead()) {
                     p.sendMessage(ChatColor.RED + "You have run out of oxygen!");
-                    double damage = oxygenDamage.merge(p.getUniqueId(), 2L, (a, b) -> a * b);
+                    double damage = oxygenDamage.merge(p.getUniqueId(), 2L, (a, b) -> Math.min(a * b, 1024));
                     p.setHealth(Math.max(p.getHealth() - damage, 0));
                 } else {
                     oxygenDamage.remove(p.getUniqueId());
                 }
+            } else {
+                oxygenDamage.remove(p.getUniqueId());
             }
-        }
+    }
+
+    @EventHandler
+    private void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        SpaceSuitProfile.remove(e.getPlayer());
+        oxygenDamage.remove(id);
+        respawnTimes.remove(id);
+        lastDeaths.remove(id);
     }
 
     @Nullable
@@ -185,14 +203,14 @@ public final class WorldManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPortalCreate(PortalCreateEvent e) {
-        if (!Galactifun.instance().getConfig().getBoolean("worlds.allow-nether-portals") && getAlienWorld(e.getWorld()) != null) {
+        if (!Galactifun.getInstance().getConfig().getBoolean("worlds.allow-nether-portals") && getAlienWorld(e.getWorld()) != null) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void portal(PlayerPortalEvent e){
-        if (!Galactifun.instance().getConfig().getBoolean("worlds.allow-nether-portals") && getAlienWorld(e.getFrom().getWorld()) != null){
+        if (!Galactifun.getInstance().getConfig().getBoolean("worlds.allow-nether-portals") && getAlienWorld(e.getFrom().getWorld()) != null){
             e.setCancelled(true);
         }
     }
@@ -243,7 +261,7 @@ public final class WorldManager implements Listener {
                         canTp |= value.asBoolean();
                     }
                     if (canTp) {
-                        e.getPlayer().removeMetadata("CanTpAlienWorld", Galactifun.instance());
+                        e.getPlayer().removeMetadata("CanTpAlienWorld", Galactifun.getInstance());
                     } else {
                         e.setCancelled(true);
                     }
@@ -277,9 +295,9 @@ public final class WorldManager implements Listener {
             ProtectionManager manager = Galactifun.protectionManager();
             Location l = block.getLocation();
             if (manager.getEffectAt(l, AtmosphericEffect.COLD) > 1) {
-                Scheduler.run(() -> block.setType(Material.ICE));
+                FoliaScheduler.runAtLocation(galactifun, l, () -> block.setType(Material.ICE));
             } else if (manager.getEffectAt(l, AtmosphericEffect.HEAT) > 1) {
-                Scheduler.run(block::breakNaturally);
+                FoliaScheduler.runAtLocation(galactifun, l, block::breakNaturally);
             } else {
                 int attempts = world.atmosphere().growthAttempts();
                 if (attempts != 0 && SlimefunTag.CROPS.isTagged(block.getType())) {
@@ -337,7 +355,8 @@ public final class WorldManager implements Listener {
                 if (item != null && !removePlacedBlock(b)) {
                     blocks.remove();
                     w.dropItemNaturally(b.getLocation().add(0.5, 0, 0.5), item.clone());
-                    Scheduler.run(() -> b.setType(Material.AIR));
+                    Location loc = b.getLocation();
+                    FoliaScheduler.runAtLocation(galactifun, loc, () -> b.setType(Material.AIR));
                 }
             }
         }
@@ -416,7 +435,7 @@ public final class WorldManager implements Listener {
                     toBePlaced.setType(Material.ICE);
                 }
             } else if (manager.getEffectAt(l, AtmosphericEffect.HEAT) > 1) {
-                p.getWorld().spawnParticle(Particle.SMOKE_NORMAL, l, 5);
+                p.getWorld().spawnParticle(Particle.SMOKE, l, 5);
             } else {
                 e.setCancelled(false);
             }
@@ -449,7 +468,7 @@ public final class WorldManager implements Listener {
         if (world instanceof OrbitWorld orbitWorld && orbitWorld.getPlanet() instanceof PlanetaryWorld planet) {
             e.setCancelled(true);
             Location l = e.getEntity().getLocation();
-            e.getEntity().teleport(new Location(
+            e.getEntity().teleportAsync(new Location(
                     planet.world(),
                     l.getX(),
                     planet.world().getMaxHeight(),

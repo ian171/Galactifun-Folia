@@ -28,9 +28,9 @@ import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.worlds.AlienWorld;
 import io.github.addoncommunity.galactifun.base.BaseItems;
 import io.github.addoncommunity.galactifun.util.BSUtils;
-import io.github.mooy1.infinitylib.common.Events;
-import io.github.mooy1.infinitylib.common.Scheduler;
-import io.github.mooy1.infinitylib.machines.MenuBlock;
+
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
+import io.github.addoncommunity.galactifun.core.machines.MenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.events.PlayerRightClickEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -108,7 +108,7 @@ public final class StargateController extends SlimefunItem implements Listener {
     public StargateController(ItemGroup category, SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
         super(category, item, recipeType, recipe);
 
-        Events.registerListener(this);
+        org.bukkit.Bukkit.getPluginManager().registerEvents(this, Galactifun.getInstance());
 
         addItemHandler((BlockUseHandler) e -> e.getClickedBlock().ifPresent(b -> onUse(e, e.getPlayer(), b)));
 
@@ -202,7 +202,7 @@ public final class StargateController extends SlimefunItem implements Listener {
     private ChestMenu getMenu(@Nonnull Block b) {
         ChestMenu menu = new ChestMenu(this.getItemName());
         for (int i : BACKGROUND) {
-            menu.addItem(i, MenuBlock.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
+            menu.addItem(i, io.github.addoncommunity.galactifun.core.machines.MachineLayout.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
         }
 
         Location l = b.getLocation();
@@ -327,26 +327,40 @@ public final class StargateController extends SlimefunItem implements Listener {
         Player p = e.getPlayer();
         if (p.hasMetadata("disableStargate")) return;
 
+        p.setMetadata("disableStargate", new FixedMetadataValue(Galactifun.instance(), true));
+        io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(Galactifun.getInstance(), dest, () -> {
         Block b = dest.getBlock();
         if (BlockStorage.check(b, BaseItems.STARGATE_CONTROLLER.getItemId()) &&
                 StargateController.getPortalBlocks(b).isEmpty()) {
-            p.sendMessage(ChatColor.RED + "The destination Stargate is not activated");
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntity(Galactifun.getInstance(), p, () -> {
+                p.removeMetadata("disableStargate", Galactifun.instance());
+                p.sendMessage(ChatColor.RED + "The destination Stargate is not activated");
+            });
             return;
         }
 
         Block destBlock = b.getRelative(1, 0, 0);
         if (destBlock.getType().isEmpty()) {
-            // Check if the player is teleporting to an alien world, and if so, allow them to
-            AlienWorld world = Galactifun.worldManager().getAlienWorld(destBlock.getWorld());
+            Location target = destBlock.getLocation();
+            AlienWorld world = Galactifun.worldManager().getAlienWorld(target.getWorld());
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntity(Galactifun.getInstance(), p, () -> {
             if (world != null) {
-                e.getPlayer().setMetadata("CanTpAlienWorld", new FixedMetadataValue(Galactifun.instance(), true));
+                p.setMetadata("CanTpAlienWorld", new FixedMetadataValue(Galactifun.instance(), true));
             }
-            p.teleportAsync(destBlock.getLocation());
-            p.setMetadata("disableStargate", new FixedMetadataValue(Galactifun.instance(), true));
-            Scheduler.run(10, () -> p.removeMetadata("disableStargate", Galactifun.instance()));
+            p.teleportAsync(target).whenComplete((success, error) ->
+                io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntityLater(
+                    Galactifun.getInstance(), p, () -> {
+                        p.removeMetadata("CanTpAlienWorld", Galactifun.instance());
+                        p.removeMetadata("disableStargate", Galactifun.instance());
+                    }, 10));
+            });
         } else {
-            p.sendMessage(ChatColor.RED + "The destination is blocked");
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntity(Galactifun.getInstance(), p, () -> {
+                p.removeMetadata("disableStargate", Galactifun.instance());
+                p.sendMessage(ChatColor.RED + "The destination is blocked");
+            });
         }
+        });
     }
 
     private static final record ComponentPosition(int y, int z) {

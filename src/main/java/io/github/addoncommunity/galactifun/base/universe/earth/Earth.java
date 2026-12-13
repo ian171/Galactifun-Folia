@@ -5,6 +5,7 @@ import java.util.Objects;
 import javax.annotation.Nonnull;
 
 import org.bukkit.World;
+import org.bukkit.Bukkit;
 import org.bukkit.WorldCreator;
 import org.bukkit.inventory.ItemStack;
 
@@ -33,7 +34,15 @@ public final class Earth extends PlanetaryWorld {
     @Override
     public World loadWorld() {
         String name = Galactifun.instance().getConfig().getString("worlds.earth-name");
-        World world = new WorldCreator(Objects.requireNonNull(name)).createWorld(); // this will load the world as only the default world loads on startup
+        World world = Bukkit.getWorld(Objects.requireNonNull(name));
+        if (world == null) {
+            try {
+                world = new WorldCreator(name).createWorld();
+            } catch (UnsupportedOperationException exception) {
+                throw new IllegalStateException("World '" + name
+                        + "' is not loaded and this server does not support creating worlds from plugins.", exception);
+            }
+        }
         if (world == null) {
             throw new IllegalStateException("Failed to read earth world name from config; no default world found!");
         } else {

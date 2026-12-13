@@ -16,7 +16,7 @@ import org.bukkit.metadata.FixedMetadataValue;
 
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.aliens.Alien;
-import io.github.mooy1.infinitylib.common.Events;
+
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
@@ -26,7 +26,7 @@ public final class Firestorm extends Alien<Blaze> implements Listener {
     public Firestorm(@NonNull String id, @NonNull String name, double maxHealth, double spawnChance) {
         super(Blaze.class, id, name, maxHealth, spawnChance);
 
-        Events.registerListener(this);
+        org.bukkit.Bukkit.getPluginManager().registerEvents(this, Galactifun.getInstance());
     }
 
     @Override

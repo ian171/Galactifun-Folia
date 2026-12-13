@@ -20,7 +20,7 @@ import org.bukkit.potion.PotionEffectType;
 
 import io.github.addoncommunity.galactifun.api.aliens.Alien;
 import io.github.addoncommunity.galactifun.base.BaseMats;
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.items.ItemUtils;
@@ -86,7 +86,7 @@ public final class Martian extends Alien<ZombieVillager> {
             LivingEntity entity = (LivingEntity) e.getRightClicked();
             Objects.requireNonNull(entity.getEquipment()).setItemInOffHand(item);
             entity.addPotionEffect(new PotionEffect(
-                    PotionEffectType.SLOW,
+                    PotionEffectType.SLOWNESS,
                     Integer.MAX_VALUE,
                     100,
                     false,
@@ -97,14 +97,14 @@ public final class Martian extends Alien<ZombieVillager> {
                 ItemUtils.consumeItem(item, trade.getAmount(), true);
             }
 
-            Scheduler.run(60, () -> {
+            FoliaScheduler.runAtEntityLater(io.github.addoncommunity.galactifun.Galactifun.getInstance(), entity, () -> {
                 if (entity.isValid()) {
                     entity.getWorld().dropItemNaturally(entity.getLocation(), trade.clone());
 
                     entity.getEquipment().setItemInOffHand(null);
-                    entity.removePotionEffect(PotionEffectType.SLOW);
+                    entity.removePotionEffect(PotionEffectType.SLOWNESS);
                 }
-            });
+            }, 60);
         }
     }
 

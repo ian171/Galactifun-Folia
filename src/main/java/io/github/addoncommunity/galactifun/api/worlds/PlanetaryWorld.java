@@ -9,7 +9,7 @@ import javax.annotation.Nullable;
 
 import lombok.Getter;
 
-import org.apache.commons.lang.Validate;
+import org.apache.commons.lang3.Validate;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -29,6 +29,7 @@ import io.github.addoncommunity.galactifun.api.universe.attributes.atmosphere.At
 import io.github.addoncommunity.galactifun.api.universe.types.PlanetaryType;
 import io.github.addoncommunity.galactifun.base.universe.earth.Earth;
 import io.github.addoncommunity.galactifun.core.managers.WorldManager;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
 import io.github.thebusybiscuit.slimefun4.api.geo.GEOResource;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.data.persistent.PersistentDataAPI;
@@ -75,18 +76,23 @@ public abstract class PlanetaryWorld extends PlanetaryObject {
         if (this.world != null) {
             this.worldManager.register(this);
 
-            Collection<Marker> markers = this.world.getNearbyEntitiesByType(
-                    Marker.class,
-                    new Location(this.world, 0, 0, 0),
-                    0.1,
-                    e -> e.getPersistentDataContainer().has(WORLD_STORAGE_KEY, PersistentDataType.STRING)
-            );
-
-            if (markers.isEmpty()) {
-                this.worldStorage = this.world.spawn(new Location(this.world, 0, 0, 0), Marker.class);
-                PersistentDataAPI.setString(this.worldStorage, WORLD_STORAGE_KEY, "");
+            Runnable initializeStorage = () -> {
+                Location origin = new Location(this.world, 0, 0, 0);
+                Collection<Marker> markers = this.world.getNearbyEntitiesByType(
+                        Marker.class, origin, 0.1,
+                        e -> e.getPersistentDataContainer().has(WORLD_STORAGE_KEY, PersistentDataType.STRING));
+                if (markers.isEmpty()) {
+                    this.worldStorage = this.world.spawn(origin, Marker.class);
+                    PersistentDataAPI.setString(this.worldStorage, WORLD_STORAGE_KEY, "");
+                } else {
+                    this.worldStorage = Iterables.get(markers, 0);
+                }
+            };
+            if (FoliaScheduler.isFolia()) {
+                FoliaScheduler.runAtLocation(Galactifun.getInstance(),
+                        new Location(this.world, 0, 0, 0), initializeStorage);
             } else {
-                this.worldStorage = Iterables.get(markers, 0);
+                initializeStorage.run();
             }
         }
     }

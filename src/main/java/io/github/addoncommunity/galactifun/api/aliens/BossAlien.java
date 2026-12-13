@@ -32,9 +32,9 @@ public abstract class BossAlien<T extends Mob> extends Alien<T> {
 
     private static final int BOSS_BAR_DISTANCE_SQUARED = 400;
 
-    private final Map<LivingEntity, BossBar> bossBars = new HashMap<>();
+    private final Map<LivingEntity, BossBar> bossBars = new java.util.concurrent.ConcurrentHashMap<>();
     private final BossBarStyle style;
-    private int tick = 0;
+    private volatile int tick = 0;
 
     @ParametersAreNonnullByDefault
     public BossAlien(Class<T> clazz, String id, String name, double maxHealth, double spawnChance, @Nonnull BossBarStyle style) {
@@ -61,7 +61,7 @@ public abstract class BossAlien<T extends Mob> extends Alien<T> {
 
             double finalHealth = entity.getHealth() - e.getFinalDamage();
             if (finalHealth > 0) {
-                bossbar.setProgress(finalHealth / maxHealth());
+                bossbar.setProgress(Math.min(1.0, finalHealth / maxHealth()));
             }
         }
     }
@@ -73,7 +73,7 @@ public abstract class BossAlien<T extends Mob> extends Alien<T> {
 
             double finalHealth = entity.getHealth() - e.getFinalDamage();
             if (finalHealth > 0) {
-                bossbar.setProgress(finalHealth / maxHealth());
+                bossbar.setProgress(Math.min(1.0, finalHealth / maxHealth()));
             }
         }
     }
@@ -110,28 +110,16 @@ public abstract class BossAlien<T extends Mob> extends Alien<T> {
             Location l = mob.getLocation();
 
             BossBar bossbar = getBossBarForEntity(mob);
-            List<Player> players = bossbar.getPlayers();
-
-            for (Player player : mob.getWorld().getPlayers()) {
-                double distSquared = l.distanceSquared(player.getLocation());
-
-                if (distSquared <= BOSS_BAR_DISTANCE_SQUARED) {
-                    /*
-                    cannot merge nested if, because if players contains the player,
-                    the player is removed, causing a flickering of the bossbar
-                     */
-                    if (!players.contains(player)) {
+            for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+                io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtEntity(
+                        Galactifun.getInstance(), player, () -> {
+                    if (bossBars.get(mob) == bossbar && player.getWorld().equals(l.getWorld())
+                            && l.distanceSquared(player.getLocation()) <= BOSS_BAR_DISTANCE_SQUARED) {
                         bossbar.addPlayer(player);
+                    } else {
+                        bossbar.removePlayer(player);
                     }
-                } else {
-                    bossbar.removePlayer(player);
-                }
-            }
-
-            for (Player player : players) {
-                if (!player.getWorld().equals(mob.getWorld())) {
-                    bossbar.removePlayer(player);
-                }
+                });
             }
         }
     }
@@ -146,7 +134,7 @@ public abstract class BossAlien<T extends Mob> extends Alien<T> {
 
         bossbar = this.style.create(manager.bossKey(), name());
         bossbar.setVisible(true);
-        bossbar.setProgress(entity.getHealth() / maxHealth());
+        bossbar.setProgress(Math.max(0, Math.min(1.0, entity.getHealth() / maxHealth())));
         this.bossBars.put(entity, bossbar);
         return bossbar;
     }

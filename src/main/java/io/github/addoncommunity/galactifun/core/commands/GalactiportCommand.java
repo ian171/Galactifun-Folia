@@ -13,7 +13,7 @@ import org.bukkit.entity.Player;
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.base.items.knowledge.KnowledgeLevel;
-import io.github.mooy1.infinitylib.commands.SubCommand;
+import io.github.addoncommunity.galactifun.core.command.SubCommand;
 import io.github.thebusybiscuit.slimefun4.libraries.paperlib.PaperLib;
 
 /**
@@ -25,20 +25,20 @@ import io.github.thebusybiscuit.slimefun4.libraries.paperlib.PaperLib;
 public final class GalactiportCommand extends SubCommand {
 
     public GalactiportCommand() {
-        super("world", "Teleports you to the spawn of the specified world", true);
+        super("world", "Teleports you to the spawn of the specified world", "/galactifun world <world_name>");
     }
 
     @Override
-    public void execute(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+    public boolean onCommand(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
         if (!(commandSender instanceof Player p) || strings.length != 1) {
-            return;
+            return false;
         }
 
         World world = Bukkit.getWorld(strings[0]);
 
         if (world == null) {
             p.sendMessage(ChatColor.RED + "Invalid World!");
-            return;
+            return false;
         }
 
         PaperLib.teleportAsync(p, world.getSpawnLocation());
@@ -47,15 +47,24 @@ public final class GalactiportCommand extends SubCommand {
         if (planetaryWorld != null && KnowledgeLevel.get(p, planetaryWorld) == KnowledgeLevel.NONE) {
             KnowledgeLevel.BASIC.set(p, planetaryWorld);
         }
+        return true;
     }
 
     @Override
-    public void complete(@Nonnull CommandSender commandSender, @Nonnull String[] strings, @Nonnull List<String> worlds) {
+    @Nonnull
+    public List<String> onTabComplete(@Nonnull CommandSender commandSender, @Nonnull String[] strings) {
+        List<String> worlds = new java.util.ArrayList<>();
         if (strings.length == 1) {
             for (World world : Bukkit.getWorlds()) {
                 worlds.add(world.getName());
             }
         }
+        return worlds;
+    }
+
+    @Override
+    public boolean hasPermission(@Nonnull CommandSender sender) {
+        return sender.hasPermission("galactifun.command.world") || sender.isOp();
     }
 
 }

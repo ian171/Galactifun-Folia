@@ -10,7 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
@@ -43,9 +43,9 @@ public final class PlanetaryAnalyzer extends SimpleSlimefunItem<BlockUseHandler>
 
             p.sendMessage(ChatColor.GREEN + "Analyzing planet " + world.name());
             PersistentDataAPI.setBoolean(world.worldStorage(), key, true);
-            Scheduler.run(30 * 60 * 20, () -> {
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.run(Galactifun.getInstance(), 30 * 60 * 20, () -> {
                 PersistentDataAPI.setBoolean(world.worldStorage(), key, false);
-                KnowledgeLevel.BASIC.set(p, world);
+                FoliaScheduler.runAtEntity(Galactifun.getInstance(), p, () -> KnowledgeLevel.BASIC.set(p, world));
             });
         };
     }

@@ -18,7 +18,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.aliens.Alien;
-import io.github.mooy1.infinitylib.common.PersistentType;
+import io.github.addoncommunity.galactifun.util.PersistentDataHelper;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 
@@ -39,8 +39,8 @@ public final class Leech extends Alien<Silverfish> {
     @Override
     public void onAttack(@Nonnull EntityDamageByEntityEvent e) {
 
-        if (ThreadLocalRandom.current().nextDouble(100) <
-                Galactifun.instance().getConfig().getDouble("aliens.leech-eat-chance", 0, 100)) return;
+        if (ThreadLocalRandom.current().nextDouble(100) >= Math.max(0, Math.min(100,
+                Galactifun.instance().getConfig().getDouble("aliens.leech-eat-chance", 50)))) return;
 
         // random item
         PlayerInventory inv = ((Player) e.getEntity()).getInventory();
@@ -63,12 +63,12 @@ public final class Leech extends Alien<Silverfish> {
 
         // eat it
         PersistentDataContainer container = e.getEntity().getPersistentDataContainer();
-        List<ItemStack> eatenItems = container.get(this.eatenKey, PersistentType.ITEM_STACK_LIST);
+        List<ItemStack> eatenItems = container.get(this.eatenKey, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST);
         if (eatenItems != null) {
             eatenItems.add(item);
-            container.set(this.eatenKey, PersistentType.ITEM_STACK_LIST, eatenItems);
+            container.set(this.eatenKey, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST, eatenItems);
         } else {
-            container.set(this.eatenKey, PersistentType.ITEM_STACK_LIST, Collections.singletonList(item));
+            container.set(this.eatenKey, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST, Collections.singletonList(item));
         }
 
         inv.setItem(slot, null);
@@ -81,7 +81,7 @@ public final class Leech extends Alien<Silverfish> {
     @Override
     public void onDeath(@Nonnull EntityDeathEvent e) {
         e.getDrops().clear();
-        List<ItemStack> eatenItems = e.getEntity().getPersistentDataContainer().get(this.eatenKey, PersistentType.ITEM_STACK_LIST);
+        List<ItemStack> eatenItems = e.getEntity().getPersistentDataContainer().get(this.eatenKey, io.github.addoncommunity.galactifun.util.PersistentDataHelper.ITEM_STACK_LIST);
         if (eatenItems != null) {
             e.getDrops().addAll(eatenItems);
         }

@@ -15,13 +15,13 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @ParametersAreNonnullByDefault
 public final class SpaceSuitProfile {
 
-    private static final Map<UUID, SpaceSuitProfile> profiles = new HashMap<>();
+    private static final Map<UUID, SpaceSuitProfile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
     private static final double OXYGEN_PER_TICK = .05;
 
     private final Map<SpaceSuitStat, Integer> stats = new HashMap<>();
@@ -37,15 +37,24 @@ public final class SpaceSuitProfile {
         });
     }
 
-    static {
-        Scheduler.repeat(200, SpaceSuitProfile::updateAll);
+    public static void start(io.github.addoncommunity.galactifun.Galactifun plugin) {
+        FoliaScheduler.runTimer(plugin, SpaceSuitProfile::updateAll, 200, 200);
+    }
+
+    public static void remove(Player player) {
+        SpaceSuitProfile profile = profiles.remove(player.getUniqueId());
+        if (profile != null) profile.update(player);
+    }
+
+    public static void clear() {
+        profiles.clear();
     }
 
     private static void updateAll() {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.isValid() && !p.isDead()) {
-                get(p).update(p);
-            }
+            FoliaScheduler.runAtEntity(io.github.addoncommunity.galactifun.Galactifun.getInstance(), p, () -> {
+                if (p.isValid() && !p.isDead()) get(p).update(p);
+            });
         }
     }
 
@@ -82,6 +91,8 @@ public final class SpaceSuitProfile {
                 ItemMeta meta = item.getItemMeta();
                 SpaceSuitUpgrade.getUpgrades(meta, this.stats);
                 oxygenChanged[i] = oxygen[i] = SpaceSuit.getOxygen(item, meta, oxygenChanged[i] - oxygen[i]);
+            } else {
+                oxygenChanged[i] = oxygen[i] = 0;
             }
         }
     }

@@ -13,9 +13,9 @@ import org.bukkit.inventory.ItemStack;
 
 import io.github.addoncommunity.galactifun.base.BaseItems;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
-import io.github.mooy1.infinitylib.machines.CraftingBlock;
-import io.github.mooy1.infinitylib.machines.MachineLayout;
-import io.github.mooy1.infinitylib.machines.MachineRecipeType;
+import io.github.addoncommunity.galactifun.core.machines.CraftingBlock;
+import io.github.addoncommunity.galactifun.core.machines.MachineLayout;
+import io.github.addoncommunity.galactifun.core.machines.MachineRecipeType;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -77,8 +77,9 @@ public final class AssemblyTable extends CraftingBlock implements EnergyNetCompo
             Optional<PlayerProfile> profile = PlayerProfile.find(p);
             if (profile.isEmpty()) {
                 PlayerProfile.request(p);
+                return false;
             }
-            CoreItemGroup.ASSEMBLY_CATEGORY.open(p, PlayerProfile.find(p).get(), SlimefunGuide.getDefaultMode());
+            CoreItemGroup.ASSEMBLY_CATEGORY.open(p, profile.get(), SlimefunGuide.getDefaultMode());
             return false;
         });
     }

@@ -19,7 +19,7 @@ import io.github.addoncommunity.galactifun.base.BaseItems;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
 import io.github.addoncommunity.galactifun.util.BSUtils;
 import io.github.addoncommunity.galactifun.util.Util;
-import io.github.mooy1.infinitylib.machines.MenuBlock;
+import io.github.addoncommunity.galactifun.core.machines.MenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -39,9 +39,8 @@ public final class OxygenSealer extends MenuBlock implements EnergyNetComponent,
 
     private static final String PROTECTING = "oxygenating";
     private static final String NO_OXYGEN = "no_oxygen";
-    private static final Set<BlockPosition> allBlocks = new HashSet<>();
+    private final java.util.Map<BlockPosition, Object> scans = new java.util.concurrent.ConcurrentHashMap<>();
     private static final int OXYGEN_SLOT = 4;
-    private static int counter = 0;
     private final int range;
 
     public OxygenSealer(SlimefunItemStack item, ItemStack[] recipe, int range) {
@@ -56,8 +55,12 @@ public final class OxygenSealer extends MenuBlock implements EnergyNetComponent,
 
             @Override
             public void tick(Block b, SlimefunItem item, Config data) {
-                allBlocks.add(new BlockPosition(b));
-
+                io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(
+                        Galactifun.getInstance(), b.getLocation(), () -> {
+                if (!BlockStorage.check(b, getId())) return;
+                BlockPosition position = new BlockPosition(b);
+                int count = (BSUtils.getStoredInt(b.getLocation(), "oxygenTicks") + 1) % 18;
+                BlockStorage.addBlockInfo(b, "oxygenTicks", String.valueOf(count));
                 int req = 64;
                 if (getCharge(b.getLocation()) < req) {
                     BlockStorage.addBlockInfo(b, PROTECTING, "false");
@@ -65,32 +68,24 @@ public final class OxygenSealer extends MenuBlock implements EnergyNetComponent,
                     BlockStorage.addBlockInfo(b, PROTECTING, "true");
                     removeCharge(b.getLocation(), req);
                 }
-            }
-
-            @Override
-            public void uniqueTick() {
-                // to prevent memory leaks if something happens (block breaks aren't the only thing that can)
-                allBlocks.removeIf(pos -> !(BlockStorage.check(pos.toLocation()) instanceof OxygenSealer));
-
-                // every 6 slimefun ticks (every 3 seconds)
-                if (counter < 6) {
-                    counter++;
-                } else {
-                    counter = 0;
-                    OxygenSealer.this.uniqueTick();
+                if (count % 6 == 0 || !BSUtils.getStoredBoolean(b.getLocation(), PROTECTING)) {
+                    updateProtections(position);
                 }
+                });
             }
         });
     }
 
-    private void uniqueTick() {
-        //noinspection deprecation
-        Galactifun.protectionManager().clearOxygenBlocks();
-        for (BlockPosition l : allBlocks) {
-            updateProtections(l);
-        }
+    @Nonnull
+    @Override
+    protected String getMenuTitle() {
+        return "Oxygen Sealer";
     }
 
+    @Override
+    protected int getMenuSize() {
+        return 9;
+    }
 
     @Override
     protected void onPlace(@Nonnull BlockPlaceEvent e, @Nonnull Block b) {
@@ -100,15 +95,16 @@ public final class OxygenSealer extends MenuBlock implements EnergyNetComponent,
     @Override
     protected void onBreak(@Nonnull BlockBreakEvent e, @Nonnull BlockMenu menu) {
         removeHologram(e.getBlock());
-        allBlocks.remove(new BlockPosition(e.getBlock()));
-        uniqueTick();
+        BlockPosition position = new BlockPosition(e.getBlock());
+        scans.remove(position);
+        Galactifun.protectionManager().removeOxygenArea(position);
     }
 
     @Override
     protected void setup(@Nonnull BlockMenuPreset preset) {
         for (int i = 0; i < 9; i++) {
             if (i == 4) continue;
-            preset.addItem(i, MenuBlock.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
+            preset.addItem(i, io.github.addoncommunity.galactifun.core.machines.MachineLayout.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
         }
     }
 
@@ -138,43 +134,44 @@ public final class OxygenSealer extends MenuBlock implements EnergyNetComponent,
         Block b = pos.getBlock();
 
         if (!BSUtils.getStoredBoolean(l, PROTECTING)) {
+            Galactifun.protectionManager().removeOxygenArea(pos);
             updateHologram(b, "&cNot Enough Energy");
             return;
         }
 
         BlockMenu menu = BlockStorage.getInventory(b);
-        if (!SlimefunUtils.isItemSimilar(menu.getItemInSlot(OXYGEN_SLOT), Gas.OXYGEN.item(), false, false)) {
+        if (menu == null || !SlimefunUtils.isItemSimilar(menu.getItemInSlot(OXYGEN_SLOT), Gas.OXYGEN.item(), false, false)) {
+            Galactifun.protectionManager().removeOxygenArea(pos);
             updateHologram(b, "&cNo Oxygen");
             BSUtils.addBlockInfo(b, NO_OXYGEN, true);
             return;
         }
         // to protect against people looping back and forth one oxygen tank and tricking it into thinking there is oxygen
-        if (Galactifun.slimefunTickCount() % 18 == 0 || BSUtils.getStoredBoolean(l, NO_OXYGEN)) {
+        if (BSUtils.getStoredInt(l, "oxygenTicks") == 0 || BSUtils.getStoredBoolean(l, NO_OXYGEN)) {
             menu.consumeItem(OXYGEN_SLOT);
             BSUtils.addBlockInfo(b, NO_OXYGEN, false);
         }
 
-        int range = this.range;
-        for (BlockFace face : Util.SURROUNDING_FACES) {
-            if (BlockStorage.check(b.getRelative(face), BaseItems.SUPER_FAN.getItemId())) {
-                range += range * 0.15;
-            }
-        }
-
         // check if sealed using flood fill
-        Optional<Set<BlockPosition>> returned = Util.floodFill(l, range);
-        // not sealed; continue on to the next block
-        if (returned.isEmpty()) {
-            updateHologram(b, "&cArea Not Sealed or Too Big");
-            return;
-        }
-
-        for (BlockPosition bp : returned.get()) {
-            // add a protection to the location
-            Galactifun.protectionManager().addOxygenBlock(bp);
-        }
-
-        updateHologram(b, "&aOperational");
+        Object token = new Object();
+        if (scans.putIfAbsent(pos, token) != null) return;
+        io.github.addoncommunity.galactifun.util.SealedAreaScanner.scanWithFans(l, range)
+                .whenComplete((returned, error) ->
+                    io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(
+                            Galactifun.getInstance(), l, () -> {
+                        if (!scans.remove(pos, token)) return;
+                        if (!BlockStorage.check(b, getId()) || !BSUtils.getStoredBoolean(l, PROTECTING)) {
+                            Galactifun.protectionManager().removeOxygenArea(pos);
+                            return;
+                        }
+                        if (error != null || returned.isEmpty()) {
+                            Galactifun.protectionManager().removeOxygenArea(pos);
+                            updateHologram(b, "&cArea Not Sealed or Too Big");
+                            return;
+                        }
+                        Galactifun.protectionManager().replaceOxygenArea(pos, returned.get());
+                        updateHologram(b, "&aOperational");
+                    }));
     }
 
 }

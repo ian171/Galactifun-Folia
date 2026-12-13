@@ -23,7 +23,7 @@ import io.github.addoncommunity.galactifun.base.BaseItems;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
 import io.github.addoncommunity.galactifun.util.BSUtils;
 import io.github.addoncommunity.galactifun.util.Util;
-import io.github.mooy1.infinitylib.machines.MenuBlock;
+import io.github.addoncommunity.galactifun.core.machines.MenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -44,7 +44,7 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
     protected static final String PROTECTING = "protecting";
     protected static final String ENABLED = "enabled";
 
-    private static final Set<BlockPosition> allBlocks = new HashSet<>();
+    private final java.util.Map<BlockPosition, Object> scans = new java.util.concurrent.ConcurrentHashMap<>();
     private static final ItemStack ENABLED_ITEM = new CustomItemStack(
             Material.STRUCTURE_VOID,
             "&aEnabled",
@@ -57,7 +57,6 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
             "",
             "&7Click to enable"
     );
-    private static int counter = 0;
 
     @ParametersAreNonnullByDefault
     public ProtectingBlock(SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
@@ -71,9 +70,12 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
 
             @Override
             public void tick(Block b, SlimefunItem item, Config data) {
-                allBlocks.add(new BlockPosition(b));
-
+                io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(
+                        Galactifun.getInstance(), b.getLocation(), () -> {
+                if (!BlockStorage.check(b, getId())) return;
+                BlockPosition position = new BlockPosition(b);
                 BlockMenu menu = BlockStorage.getInventory(b);
+                if (menu == null) return;
                 int req = getEnergyRequirement();
                 if (getCharge(b.getLocation()) < req || !BSUtils.getStoredBoolean(b.getLocation(), ENABLED)) {
                     BlockStorage.addBlockInfo(b, PROTECTING, "false");
@@ -83,30 +85,14 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
                 }
 
                 ProtectingBlock.this.tick(b, menu);
-            }
-
-            @Override
-            public void uniqueTick() {
-                // to prevent memory leaks if something happens (block breaks aren't the only thing that can)
-                allBlocks.removeIf(pos -> !(BlockStorage.check(pos.toLocation()) instanceof ProtectingBlock));
-
-                // every 6 slimefun ticks (every 3 seconds)
-                if (counter < 6) {
-                    counter++;
-                } else {
-                    counter = 0;
-                    ProtectingBlock.this.uniqueTick();
+                int count = (BSUtils.getStoredInt(b.getLocation(), "protectionTicks") + 1) % 6;
+                BlockStorage.addBlockInfo(b, "protectionTicks", String.valueOf(count));
+                if (count == 0 || !BSUtils.getStoredBoolean(b.getLocation(), PROTECTING)) {
+                    updateProtections(position);
                 }
+                });
             }
         });
-    }
-
-    private void uniqueTick() {
-        //noinspection deprecation
-        Galactifun.protectionManager().clearProtectedBlocks();
-        for (BlockPosition l : new HashSet<>(allBlocks)) {
-            updateProtections(l);
-        }
     }
 
     @Override
@@ -116,23 +102,21 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
         updateProtections(new BlockPosition(b));
     }
 
-    @Override
     @OverridingMethodsMustInvokeSuper
     protected void onBreak(@Nonnull BlockBreakEvent e, @Nonnull BlockMenu menu) {
         removeHologram(e.getBlock());
-        allBlocks.remove(new BlockPosition(e.getBlock()));
-        uniqueTick();
+        BlockPosition position = new BlockPosition(e.getBlock());
+        scans.remove(position);
+        Galactifun.protectionManager().removeProtectionArea(position);
     }
 
-    @Override
     protected final void setup(@Nonnull BlockMenuPreset preset) {
         for (int i = 0; i < 9; i++) {
             if (i == 4) continue;
-            preset.addItem(i, MenuBlock.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
+            preset.addItem(i, io.github.addoncommunity.galactifun.core.machines.MachineLayout.BACKGROUND_ITEM, ChestMenuUtils.getEmptyClickHandler());
         }
     }
 
-    @Override
     @OverridingMethodsMustInvokeSuper
     protected void onNewInstance(@Nonnull BlockMenu menu, @Nonnull Block b) {
         if (BSUtils.getStoredBoolean(b.getLocation(), ENABLED)) {
@@ -177,11 +161,13 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
         Location l = pos.toLocation();
         Block b = pos.getBlock();
         if (!BSUtils.getStoredBoolean(l, ENABLED)) {
+            Galactifun.protectionManager().removeProtectionArea(pos);
             updateHologram(b, "&cNot Enabled");
             return;
         }
 
         if (!BSUtils.getStoredBoolean(l, PROTECTING)) {
+            Galactifun.protectionManager().removeProtectionArea(pos);
             updateHologram(b, "&cNot Enough Energy");
             return;
         }
@@ -189,27 +175,28 @@ public abstract class ProtectingBlock extends MenuBlock implements EnergyNetComp
         // removed all non-instances before, so safe cast
         ProtectingBlock inst = Objects.requireNonNull((ProtectingBlock) BlockStorage.check(l));
 
-        int range = getRange();
-        for (BlockFace face : Util.SURROUNDING_FACES) {
-            if (BlockStorage.check(b.getRelative(face), BaseItems.SUPER_FAN.getItemId())) {
-                range += range * 0.15;
-            }
-        }
-
         // check if sealed using flood fill
-        Optional<Set<BlockPosition>> returned = Util.floodFill(l, range);
-        // not sealed; continue on to the next block
-        if (returned.isEmpty()) {
-            updateHologram(pos.getBlock(), "&cArea Not Sealed or Too Big");
-            return;
-        }
-
-        for (BlockPosition bp : returned.get()) {
-            // add a protection to the location
-            Galactifun.protectionManager().addProtection(bp, inst.getEffect(), inst.getProtection());
-        }
-
-        updateHologram(b, "&aOperational");
+        Object token = new Object();
+        if (scans.putIfAbsent(pos, token) != null) return;
+        io.github.addoncommunity.galactifun.util.SealedAreaScanner.scanWithFans(l, getRange())
+                .whenComplete((returned, error) ->
+                    io.github.addoncommunity.galactifun.util.FoliaScheduler.runAtLocation(
+                            Galactifun.getInstance(), l, () -> {
+                        if (!scans.remove(pos, token)) return;
+                        if (!BlockStorage.check(b, getId()) || !BSUtils.getStoredBoolean(l, ENABLED)
+                                || !BSUtils.getStoredBoolean(l, PROTECTING)) {
+                            Galactifun.protectionManager().removeProtectionArea(pos);
+                            return;
+                        }
+                        if (error != null || returned.isEmpty()) {
+                            Galactifun.protectionManager().removeProtectionArea(pos);
+                            updateHologram(b, "&cArea Not Sealed or Too Big");
+                            return;
+                        }
+                        Galactifun.protectionManager().replaceProtectionArea(
+                                pos, returned.get(), inst.getEffect(), inst.getProtection());
+                        updateHologram(b, "&aOperational");
+                    }));
     }
 
     @Override

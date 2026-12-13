@@ -38,8 +38,7 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.aliens.Alien;
 import io.github.addoncommunity.galactifun.api.aliens.BossAlien;
-import io.github.mooy1.infinitylib.common.Events;
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.data.persistent.PersistentDataAPI;
 
 public final class AlienManager implements Listener {
@@ -49,12 +48,15 @@ public final class AlienManager implements Listener {
     @Getter
     private final NamespacedKey bossKey;
     private final Map<String, Alien<?>> aliens = new HashMap<>();
-    private final Set<UUID> alienIds = new HashSet<>();
+    private final Set<UUID> alienIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Entity> loadedAliens = new java.util.concurrent.ConcurrentHashMap<>();
     private final YamlConfiguration config;
 
     public AlienManager(Galactifun galactifun) {
-        Events.registerListener(this);
-        Scheduler.repeat(galactifun.getConfig().getInt("aliens.tick-interval", 1, 20), this::tick);
+        Bukkit.getPluginManager().registerEvents(this, galactifun);
+        int tickInterval = galactifun.getConfig().getInt("aliens.tick-interval");
+        if (tickInterval <= 0) tickInterval = 1;
+        FoliaScheduler.runTimer(galactifun, this::tick, 20, tickInterval);
 
         File configFile = new File("plugins/Galactifun", "uuids.yml");
         this.config = new YamlConfiguration();
@@ -69,7 +71,7 @@ public final class AlienManager implements Listener {
         }
 
         // Save the config after startup
-        Scheduler.run(() -> {
+        FoliaScheduler.run(galactifun, () -> {
             try {
                 this.config.save(configFile);
             } catch (IOException e) {
@@ -80,6 +82,19 @@ public final class AlienManager implements Listener {
         this.key = Galactifun.createKey("alien");
         this.bossKey = Galactifun.createKey("boss_alien");
         this.alienIds.addAll(this.config.getStringList("uuids").stream().map(UUID::fromString).toList());
+        FoliaScheduler.run(galactifun, () -> {
+            for (org.bukkit.World world : Bukkit.getWorlds()) {
+                for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+                    int x = chunk.getX();
+                    int z = chunk.getZ();
+                    FoliaScheduler.runAtLocation(galactifun,
+                            new org.bukkit.Location(world, x << 4, 0, z << 4), () -> {
+                        if (!world.isChunkLoaded(x, z)) return;
+                        for (Entity entity : chunk.getEntities()) trackLoadedAlien(entity);
+                    });
+                }
+            }
+        });
     }
 
     public void register(Alien<?> alien) {
@@ -110,10 +125,15 @@ public final class AlienManager implements Listener {
         return Collections.unmodifiableSet(this.alienIds);
     }
 
+    public Collection<Entity> loadedAliens() {
+        return java.util.List.copyOf(loadedAliens.values());
+    }
+
     public void addAlien(@Nonnull UUID uuid) {
         Entity entity = Bukkit.getEntity(uuid);
         if (entity != null && getAlien(entity) != null) {
             this.alienIds.add(uuid);
+            this.loadedAliens.put(uuid, entity);
         }
     }
 
@@ -122,14 +142,27 @@ public final class AlienManager implements Listener {
             alien.onUniqueTick();
         }
 
-        for (UUID uuid : this.alienIds) {
-            Entity entity = Bukkit.getEntity(uuid);
-            if (entity instanceof LivingEntity livingEntity) {
-                Alien<?> alien = getAlien(livingEntity);
-                if (alien != null) {
-                    alien.onEntityTick(livingEntity);
+        for (Entity entity : this.loadedAliens.values()) {
+            FoliaScheduler.runAtEntity(Galactifun.getInstance(), entity, () -> {
+                if (entity instanceof LivingEntity livingEntity && livingEntity.isValid()) {
+                    Alien<?> alien = getAlien(livingEntity);
+                    if (alien != null) alien.onEntityTick(livingEntity);
                 }
-            }
+            });
+        }
+    }
+
+    @EventHandler
+    private void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (Entity entity : e.getEntities()) {
+            trackLoadedAlien(entity);
+        }
+    }
+
+    private void trackLoadedAlien(Entity entity) {
+        if (getAlien(entity) != null) {
+            alienIds.add(entity.getUniqueId());
+            loadedAliens.put(entity.getUniqueId(), entity);
         }
     }
 
@@ -206,7 +239,8 @@ public final class AlienManager implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
     private void onAlienRemove(@Nonnull EntityRemoveFromWorldEvent e) {
-        this.alienIds.remove(e.getEntity().getUniqueId());
+        this.loadedAliens.remove(e.getEntity().getUniqueId());
+        if (e.getEntity().isDead()) this.alienIds.remove(e.getEntity().getUniqueId());
     }
 
     public void onDisable() {

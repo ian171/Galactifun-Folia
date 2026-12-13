@@ -45,9 +45,9 @@ import io.github.addoncommunity.galactifun.core.WorldSelector;
 import io.github.addoncommunity.galactifun.core.managers.WorldManager;
 import io.github.addoncommunity.galactifun.util.BSUtils;
 import io.github.addoncommunity.galactifun.util.Util;
-import io.github.mooy1.infinitylib.common.PersistentType;
-import io.github.mooy1.infinitylib.common.Scheduler;
-import io.github.mooy1.infinitylib.common.StackUtils;
+import io.github.addoncommunity.galactifun.util.PersistentDataHelper;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
+import io.github.addoncommunity.galactifun.util.StackHelper;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
@@ -88,7 +88,7 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
         this.fuelCapacity = fuelCapacity;
         this.storageCapacity = storageCapacity;
         for (Map.Entry<ItemStack, Double> entry : getAllowedFuels().entrySet()) {
-            allowedFuels.put(StackUtils.getIdOrType(entry.getKey()), entry.getValue());
+            allowedFuels.put(io.github.addoncommunity.galactifun.util.StackHelper.getIdOrType(entry.getKey()), entry.getValue());
         }
 
         addItemHandler((BlockUseHandler) e -> e.getClickedBlock().ifPresent(block -> {
@@ -143,7 +143,9 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
 
         String fuelType = BlockStorage.getLocationInfo(b.getLocation(), "fuelType");
         if (fuelType == null) return;
-        double eff = allowedFuels.get(fuelType);
+        Double efficiency = allowedFuels.get(fuelType);
+        if (efficiency == null || efficiency <= 0) return;
+        double eff = efficiency;
 
         // ly
         double maxDistance = fuel * DISTANCE_PER_FUEL * eff;
@@ -168,34 +170,54 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
             ChatUtils.awaitInput(p, s -> {
                 if (Util.COORD_PATTERN.matcher(s).matches()) {
                     String[] coords = Util.SPACE_PATTERN.split(s);
+                    final int x;
+                    final int z;
+                    try {
+                        x = Integer.parseInt(coords[0]);
+                        z = Integer.parseInt(coords[1]);
+                    } catch (NumberFormatException exception) {
+                        FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                                () -> p.sendMessage(ChatColor.RED + "Invalid destination coordinates"));
+                        return;
+                    }
+                    Location target = new Location(destination.world(), x, 0, z);
+                    FoliaScheduler.runAtLocation(Galactifun.getInstance(), target, () -> {
                     Block destBlock = Util.getHighestBlockAt(
                             destination.world(),
-                            Integer.parseInt(coords[0]),
-                            Integer.parseInt(coords[1]),
+                            x,
+                            z,
                             l -> (l.isBuildable() || l.isLiquid()) && !BlockStorage.check(l, BaseItems.LANDING_HATCH.getItemId())
                     );
                     destBlock.getChunk().load();
                     if (!destBlock.getWorld().getWorldBorder().isInside(destBlock.getLocation())) {
-                        p.sendMessage(ChatColor.RED + "Destination is outside of world border");
+                        FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                                () -> p.sendMessage(ChatColor.RED + "Destination is outside of world border"));
                     } else if (!Slimefun.getProtectionManager().hasPermission(p, destBlock, Interaction.PLACE_BLOCK)) {
-                        p.sendMessage(ChatColor.RED + "You do not have permission to land there");
+                        FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                                () -> p.sendMessage(ChatColor.RED + "You do not have permission to land there"));
                     } else {
                         Block down = destBlock.getRelative(BlockFace.DOWN);
                         if (down.getType() == Material.CHEST) {
                             destBlock = down;
-                        } else {
-                            destBlock.setType(Material.CHEST);
                         }
+                        Block landingBlock = destBlock;
+                        FoliaScheduler.runAtLocation(Galactifun.getInstance(), b.getLocation(), () -> {
+                        if (!BlockStorage.check(b, getId()) || BSUtils.getStoredBoolean(b.getLocation(), "isLaunching")
+                                || BSUtils.getStoredInt(b.getLocation(), "fuel") != fuel
+                                || !fuelType.equals(BlockStorage.getLocationInfo(b.getLocation(), "fuelType"))) return;
                         launch(
                                 p,
                                 b,
-                                StackUtils.itemByIdOrType(fuelType).asQuantity(fuel - usedFuel),
+                                io.github.addoncommunity.galactifun.util.StackHelper.itemByIdOrType(fuelType).asQuantity(fuel - usedFuel),
                                 destination,
-                                destBlock
+                                landingBlock
                         );
+                        });
                     }
+                    });
                 } else {
-                    p.sendMessage(ChatColor.RED + "Launch cancelled");
+                    FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                            () -> p.sendMessage(ChatColor.RED + "Launch cancelled"));
                 }
             });
         }).open(p);
@@ -204,64 +226,80 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
     private void launch(Player p, Block rocket, ItemStack fuelLeft, PlanetaryWorld destination, final Block destBlock) {
         BSUtils.addBlockInfo(rocket, "isLaunching", true);
 
-        World playerWorld = p.getWorld();
-        new BukkitRunnable() {
-            private final Block pad = rocket.getRelative(BlockFace.DOWN);
-            private int times = 0;
-
-            @Override
-            public void run() {
-                if (this.times++ < 20) {
+        World playerWorld = rocket.getWorld();
+        Block pad = rocket.getRelative(BlockFace.DOWN);
+        int[] times = {0};
+        FoliaScheduler.runAtLocationTimer(Galactifun.getInstance(), rocket.getLocation(), cancel -> {
+                if (times[0]++ < 20) {
                     for (BlockFace face : Util.SURROUNDING_FACES) {
-                        Block block = this.pad.getRelative(face);
+                        Block block = pad.getRelative(face);
                         playerWorld.spawnParticle(getLaunchParticles(), block.getLocation(), 100, 0.5, 0.5, 0.5);
                     }
                 } else {
-                    this.cancel();
+                    cancel.run();
                 }
-            }
-        }.runTaskTimer(Galactifun.instance(), 0, 10);
+        }, 1, 10);
 
         RandomizedSet<String> launchMessages = new RandomizedSet<>(LAUNCH_MESSAGES);
         sendLaunchMessage(40, p, launchMessages);
         sendLaunchMessage(80, p, launchMessages);
         sendLaunchMessage(120, p, launchMessages);
         sendLaunchMessage(160, p, launchMessages);
-        Scheduler.run(200, () -> {
-            p.sendMessage(ChatColor.YELLOW + "Verifying blast awesomeness...");
-            Chest chest = (Chest) PaperLib.getBlockState(destBlock, false).getState();
-            Inventory inv = chest.getBlockInventory();
-            inv.addItem(fuelLeft);
-            inv.addItem(getItem());
-            PersistentDataContainer container = ((Skull) rocket.getState()).getPersistentDataContainer();
-            container.getOrDefault(CARGO_KEY, PersistentType.ITEM_STACK_LIST, new ArrayList<>()).forEach(inv::addItem);
-
-            boolean showLaunchAnimation = false;
-            for (Entity entity : playerWorld.getEntities()) {
-                if ((entity instanceof LivingEntity && !(entity instanceof ArmorStand)) || entity instanceof Item) {
-                    if (entity.getLocation().distanceSquared(rocket.getLocation()) <= 25) {
-                        if (entity instanceof Player) {
-                            entity.setMetadata("CanTpAlienWorld", new FixedMetadataValue(Galactifun.instance(), true));
+        FoliaScheduler.runAtLocationLater(Galactifun.getInstance(), rocket.getLocation(), () -> {
+            if (!BlockStorage.check(rocket, getId())) return;
+            FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                    () -> p.sendMessage(ChatColor.YELLOW + "Verifying blast awesomeness..."));
+            Skull sourceState = (Skull) rocket.getState();
+            PersistentDataContainer container = sourceState.getPersistentDataContainer();
+            List<ItemStack> cargo = new ArrayList<>();
+            if (fuelLeft.getAmount() > 0) cargo.add(fuelLeft.clone());
+            cargo.add(getItem().clone());
+            container.getOrDefault(CARGO_KEY, PersistentDataHelper.ITEM_STACK_LIST, new ArrayList<>())
+                    .forEach(item -> cargo.add(item.clone()));
+            // Consume the source before publishing its cargo in another region.
+            String sourceDataJson = BlockStorage.getBlockInfoAsJson(rocket);
+            BlockStorage.clearBlockInfo(rocket);
+            rocket.setType(Material.AIR);
+            FoliaScheduler.runAtLocation(Galactifun.getInstance(), destBlock.getLocation(), () -> {
+                boolean obstructed = !destBlock.isEmpty() && destBlock.getType() != Material.CHEST;
+                boolean full = !io.github.addoncommunity.galactifun.util.InventoryCapacity.canFit(
+                                destBlock.getType() == Material.CHEST
+                                        ? ((Chest) destBlock.getState()).getBlockInventory().getStorageContents()
+                                        : new ItemStack[27],
+                                cargo.toArray(ItemStack[]::new));
+                if (obstructed || full) {
+                    FoliaScheduler.runAtLocation(Galactifun.getInstance(), rocket.getLocation(), () -> {
+                        if (rocket.isEmpty()) {
+                            sourceState.update(true, false);
+                            BlockStorage.setBlockInfo(rocket.getLocation(), sourceDataJson, false);
+                            BSUtils.addBlockInfo(rocket, "isLaunching", false);
+                        } else {
+                            for (ItemStack item : cargo) {
+                                rocket.getWorld().dropItemNaturally(rocket.getLocation(), item);
+                            }
                         }
-                        PaperLib.teleportAsync(entity, destBlock.getLocation().add(0, 1, 0))
-                                .thenRun(() -> entity.removeMetadata("CanTpAlienWorld", Galactifun.instance()));
-                        if (KnowledgeLevel.get(p, destination) == KnowledgeLevel.NONE) {
-                            KnowledgeLevel.BASIC.set(p, destination);
-                        }
-                    } else if (entity.getLocation().distance(rocket.getLocation()) <= 64) {
-                        if (entity instanceof Player) {
-                            showLaunchAnimation = true;
-                        }
-                    }
+                    });
+                    FoliaScheduler.runAtEntity(Galactifun.getInstance(), p,
+                            () -> p.sendMessage(ChatColor.RED + "Landing location is blocked or full. Launch cancelled"));
+                    return;
                 }
-            }
+                if (destBlock.getType() != Material.CHEST) destBlock.setType(Material.CHEST);
+                Chest chest = (Chest) destBlock.getState();
+                Inventory inv = chest.getBlockInventory();
+                for (ItemStack item : cargo) {
+                    inv.addItem(item).values().forEach(left ->
+                            destBlock.getWorld().dropItemNaturally(destBlock.getLocation().add(0, 1, 0), left));
+                }
+                FoliaScheduler.runAtLocation(Galactifun.getInstance(), rocket.getLocation(), () -> {
+
+            launchPassengers(rocket.getLocation(), destBlock.getLocation().add(0, 1, 0), destination);
 
             // launch animation
-            if (showLaunchAnimation) {
+            {
                 Location rocketLocation = rocket.getLocation().add(0.5, -1, 0.5);
                 ArmorStand armorStand = rocketLocation.getWorld().spawn(rocketLocation, ArmorStand.class);
 
-                Skull skull = (Skull) PaperLib.getBlockState(rocket, false).getState();
+                Skull skull = sourceState;
                 ItemStack stack = new ItemStack(skull.getType());
                 stack.editMeta(meta -> ((SkullMeta) meta).setPlayerProfile(skull.getPlayerProfile()));
 
@@ -271,35 +309,66 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
                 armorStand.setMarker(false);
                 armorStand.setBasePlate(false);
 
-                new BukkitRunnable() {
-                    private int i = 0;
-
-                    @Override
-                    public void run() {
-                        i++;
+                int[] animationTicks = {0};
+                FoliaScheduler.runAtEntityTimer(Galactifun.getInstance(), armorStand, cancel -> {
+                        int i = ++animationTicks[0];
                         armorStand.setVelocity(new Vector(0, 0.8 + i / 10D, 0));
                         rocketLocation.getWorld().spawnParticle(getLaunchParticles(), armorStand.getLocation(), 10);
                         if (i > 40) {
                             armorStand.remove();
-                            this.cancel();
+                            cancel.run();
                         }
-                    }
-                }.runTaskTimer(Galactifun.instance(), 0, 8);
+                }, 1, 8);
             }
 
-            rocket.setType(Material.AIR);
-            BlockStorage.clearBlockInfo(rocket);
-        });
+                });
+            });
+        }, 200);
+    }
+
+    private void launchPassengers(Location source, Location target, PlanetaryWorld destination) {
+        World world = source.getWorld();
+        for (int x = (source.getBlockX() - 5) >> 4; x <= (source.getBlockX() + 5) >> 4; x++) {
+            for (int z = (source.getBlockZ() - 5) >> 4; z <= (source.getBlockZ() + 5) >> 4; z++) {
+                int chunkX = x;
+                int chunkZ = z;
+                FoliaScheduler.runAtLocation(Galactifun.getInstance(),
+                        new Location(world, x << 4, 0, z << 4), () -> {
+                    if (!world.isChunkLoaded(chunkX, chunkZ)) return;
+                    for (Entity entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
+                        if (!((entity instanceof LivingEntity && !(entity instanceof ArmorStand))
+                                || entity instanceof Item)) continue;
+                        FoliaScheduler.runAtEntity(Galactifun.getInstance(), entity, () -> {
+                            if (!entity.isValid() || entity.getWorld() != world
+                                    || entity.getLocation().distanceSquared(source) > 25) return;
+                            if (entity instanceof Player) {
+                                entity.setMetadata("CanTpAlienWorld", new FixedMetadataValue(Galactifun.instance(), true));
+                            }
+                            entity.teleportAsync(target).whenComplete((success, error) ->
+                                    FoliaScheduler.runAtEntity(Galactifun.getInstance(), entity, () -> {
+                                entity.removeMetadata("CanTpAlienWorld", Galactifun.instance());
+                                if (Boolean.TRUE.equals(success) && entity instanceof Player passenger
+                                        && KnowledgeLevel.get(passenger, destination) == KnowledgeLevel.NONE) {
+                                    KnowledgeLevel.BASIC.set(passenger, destination);
+                                } else if (!Boolean.TRUE.equals(success) && entity instanceof Player passenger) {
+                                    passenger.sendMessage(ChatColor.RED + "Teleport failed. Your cargo is at the destination.");
+                                }
+                            }));
+                        });
+                    }
+                });
+            }
+        }
     }
 
     private static void sendLaunchMessage(int delay, Player p, RandomizedSet<String> choices) {
         String msg = choices.getRandom();
         choices.remove(msg);
-        Scheduler.run(delay, () -> p.sendMessage(Component.text()
+        FoliaScheduler.runAtEntityLater(Galactifun.getInstance(), p, () -> p.sendMessage(Component.text()
                 .color(NamedTextColor.GOLD)
                 .append(Component.text(msg))
                 .append(Component.text("..."))
-                .build()));
+                .build()), delay);
     }
 
     protected abstract Map<ItemStack, Double> getAllowedFuels();

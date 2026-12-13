@@ -1,5 +1,7 @@
 package io.github.addoncommunity.galactifun.base;
 
+import io.github.addoncommunity.galactifun.core.machines.MachineBlock;
+
 import lombok.experimental.UtilityClass;
 
 import org.bukkit.Material;
@@ -37,7 +39,6 @@ import io.github.addoncommunity.galactifun.base.items.protection.SpaceHeater;
 import io.github.addoncommunity.galactifun.base.items.rockets.ChemicalRocket;
 import io.github.addoncommunity.galactifun.base.items.rockets.IonRocket;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
-import io.github.mooy1.infinitylib.machines.MachineBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;

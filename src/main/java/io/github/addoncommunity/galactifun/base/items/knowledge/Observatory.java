@@ -11,7 +11,7 @@ import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
 import io.github.addoncommunity.galactifun.core.WorldSelector;
-import io.github.mooy1.infinitylib.common.Scheduler;
+import io.github.addoncommunity.galactifun.util.FoliaScheduler;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.core.multiblocks.MultiBlockMachine;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.data.persistent.PersistentDataAPI;
@@ -46,9 +46,9 @@ public final class Observatory extends MultiBlockMachine {
         }, (pl, w) -> {
             pl.sendMessage(ChatColor.GREEN + "Observing planet " + w.name());
             PersistentDataAPI.setBoolean(world.worldStorage(), key, true);
-            Scheduler.run(30 * 60 * 20, () -> {
+            io.github.addoncommunity.galactifun.util.FoliaScheduler.run(Galactifun.getInstance(), 30 * 60 * 20, () -> {
                 PersistentDataAPI.setBoolean(world.worldStorage(), key, false);
-                KnowledgeLevel.BASIC.set(pl, w);
+                FoliaScheduler.runAtEntity(Galactifun.getInstance(), pl, () -> KnowledgeLevel.BASIC.set(pl, w));
             });
         }).open(p);
     }

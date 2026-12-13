@@ -14,7 +14,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 
 import io.github.addoncommunity.galactifun.Galactifun;
-import io.github.mooy1.infinitylib.common.PersistentType;
+import io.github.addoncommunity.galactifun.util.PersistentDataHelper;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -40,7 +40,7 @@ public final class SpaceSuitUpgrade extends UnplaceableBlock {
     public static void getUpgrades(ItemMeta meta, Map<SpaceSuitStat, Integer> stats) {
         PersistentDataContainer container = meta.getPersistentDataContainer();
 
-        List<String> ids = container.get(UPGRADES_KEY, PersistentType.STRING_LIST);
+        List<String> ids = container.get(UPGRADES_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.STRING_LIST);
 
         if (ids != null) {
             for (String id : ids) {
@@ -54,17 +54,17 @@ public final class SpaceSuitUpgrade extends UnplaceableBlock {
 
     public boolean addTo(ItemMeta meta, int maxUpgrades) {
         PersistentDataContainer container = meta.getPersistentDataContainer();
-        List<String> ids = container.get(UPGRADES_KEY, PersistentType.STRING_LIST);
+        List<String> ids = container.get(UPGRADES_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.STRING_LIST);
         boolean success = false;
 
         if (ids != null) {
             if (ids.size() < maxUpgrades) {
                 ids.add(getId());
-                container.set(UPGRADES_KEY, PersistentType.STRING_LIST, ids);
+                container.set(UPGRADES_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.STRING_LIST, ids);
                 success = true;
             }
         } else if (maxUpgrades > 0) {
-            container.set(UPGRADES_KEY, PersistentType.STRING_LIST, Collections.singletonList(getId()));
+            container.set(UPGRADES_KEY, io.github.addoncommunity.galactifun.util.PersistentDataHelper.STRING_LIST, Collections.singletonList(getId()));
             success = true;
         }
 

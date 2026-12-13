@@ -22,10 +22,10 @@ import org.bukkit.util.Vector;
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
 import io.github.addoncommunity.galactifun.util.BSUtils;
-import io.github.mooy1.infinitylib.machines.MenuBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
+import io.github.thebusybiscuit.slimefun4.core.handlers.BlockPlaceHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
@@ -33,10 +33,9 @@ import me.mrCookieSlime.Slimefun.Objects.handlers.BlockTicker;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
+import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
 
-import static io.github.mooy1.infinitylib.core.AbstractAddon.log;
-
-public final class AutomaticDoor extends MenuBlock {
+public final class AutomaticDoor extends SlimefunItem {
 
     private static final int[] BACKGROUND = new int[] { 0, 1, 2, 3, 5, 6, 7, 8 };
     private static final int INPUT_SLOT = 4;
@@ -45,6 +44,30 @@ public final class AutomaticDoor extends MenuBlock {
 
     public AutomaticDoor(SlimefunItemStack item, ItemStack[] recipe) {
         super(CoreItemGroup.MACHINES, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
+
+        new BlockMenuPreset(getId(), getItemName()) {
+            @Override
+            public void init() {
+                drawBackground(BACKGROUND);
+            }
+
+            @Override
+            public boolean canOpen(@Nonnull Block b, @Nonnull Player p) {
+                return true;
+            }
+
+            @Override
+            public int[] getSlotsAccessedByItemTransport(ItemTransportFlow flow) {
+                return new int[] { INPUT_SLOT };
+            }
+        };
+
+        addItemHandler(new BlockPlaceHandler(false) {
+            @Override
+            public void onPlayerPlace(@Nonnull BlockPlaceEvent e) {
+                BlockStorage.addBlockInfo(e.getBlock(), "player", e.getPlayer().getUniqueId().toString());
+            }
+        });
 
         addItemHandler(new BlockTicker() {
             @Override
@@ -59,17 +82,12 @@ public final class AutomaticDoor extends MenuBlock {
         });
     }
 
-    @Override
-    protected void onPlace(@Nonnull BlockPlaceEvent e, @Nonnull Block b) {
-        BlockStorage.addBlockInfo(b, "player", e.getPlayer().getUniqueId().toString());
-    }
-
     private void tick(@Nonnull BlockMenu menu, @Nonnull Block b) {
         Location l = b.getLocation();
         Collection<Player> players = b.getWorld().getNearbyEntitiesByType(
                 Player.class,
                 l,
-                Galactifun.instance().getConfig().getInt("other.auto-door-range", 2)
+                Galactifun.getInstance().getConfig().getInt("other.auto-door-range", 2)
         );
 
         if (BSUtils.getStoredBoolean(l, ACTIVE)) {
@@ -142,27 +160,12 @@ public final class AutomaticDoor extends MenuBlock {
     }
 
     @Override
-    protected void setup(@Nonnull BlockMenuPreset preset) {
-        preset.drawBackground(BACKGROUND);
-    }
-
-    @Override
-    protected int[] getInputSlots() {
-        return new int[] { INPUT_SLOT };
-    }
-
-    @Override
-    protected int[] getOutputSlots() {
-        return new int[] { INPUT_SLOT };
-    }
-
-    @Override
     public void preRegister() {
-        for (String type : Galactifun.instance().getConfig().getStringList("other.auto-door-banned-types")) {
+        for (String type : Galactifun.getInstance().getConfig().getStringList("other.auto-door-banned-types")) {
             try {
                 bannedTypes.add(Material.valueOf(type));
             } catch (IllegalArgumentException ignored) {
-                log(Level.WARNING, "Unknown Type: " + type + ". Please check your config.yml");
+                Galactifun.getInstance().getLogger().log(Level.WARNING, "Unknown Type: " + type + ". Please check your config.yml");
             }
         }
     }

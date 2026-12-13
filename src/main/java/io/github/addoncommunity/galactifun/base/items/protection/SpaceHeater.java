@@ -44,4 +44,15 @@ public final class SpaceHeater extends ProtectingBlock {
         return this.getEnergyRequirement() * 2;
     }
 
+    @Nonnull
+    @Override
+    protected String getMenuTitle() {
+        return "Space Heater";
+    }
+
+    @Override
+    protected int getMenuSize() {
+        return 9;
+    }
+
 }

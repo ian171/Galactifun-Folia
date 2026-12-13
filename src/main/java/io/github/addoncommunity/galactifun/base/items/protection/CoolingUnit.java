@@ -44,4 +44,10 @@ public final class CoolingUnit extends ProtectingBlock {
         return getEnergyRequirement() * 2;
     }
 
+    @Nonnull
+    @Override
+    protected String getMenuTitle() {
+        return "Cooling Unit";
+    }
+
 }

@@ -8,8 +8,8 @@ import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.base.GalactifunHead;
 import io.github.addoncommunity.galactifun.core.categories.AssemblyItemGroup;
 import io.github.addoncommunity.galactifun.core.categories.GalacticItemGroup;
-import io.github.mooy1.infinitylib.groups.MultiGroup;
-import io.github.mooy1.infinitylib.groups.SubGroup;
+import io.github.addoncommunity.galactifun.core.groups.MultiGroup;
+import io.github.addoncommunity.galactifun.core.groups.SubGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.items.CustomItemStack;
 
@@ -55,7 +55,7 @@ public final class CoreItemGroup {
         ItemGroup universe = new GalacticItemGroup(Galactifun.createKey("galactic_flex"),
                 new CustomItemStack(Material.END_STONE, "&bThe Universe"));
 
-        new MultiGroup("main",
+        new MultiGroup(Galactifun.createKey("main"),
                 new CustomItemStack(Material.BEACON, "&bGalactifun"),
                 EQUIPMENT, ITEMS, COMPONENTS, MACHINES, BLOCKS, universe, ASSEMBLY_CATEGORY, RELICS
         ).register(galactifun);

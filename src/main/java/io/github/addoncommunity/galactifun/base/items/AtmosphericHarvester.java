@@ -15,7 +15,7 @@ import io.github.addoncommunity.galactifun.api.universe.attributes.atmosphere.Ga
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
 import io.github.addoncommunity.galactifun.base.GalactifunHead;
 import io.github.addoncommunity.galactifun.core.CoreItemGroup;
-import io.github.mooy1.infinitylib.machines.AbstractMachineBlock;
+import io.github.addoncommunity.galactifun.core.machines.AbstractMachineBlock;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.collections.RandomizedSet;
