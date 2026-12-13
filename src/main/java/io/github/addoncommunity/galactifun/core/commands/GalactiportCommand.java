@@ -40,8 +40,13 @@ public final class GalactiportCommand extends SubCommand {
             p.sendMessage(ChatColor.RED + "Invalid World!");
             return false;
         }
+        //I have no idea that why there will throw an exception, so I do that.
+        try {
+            PaperLib.teleportAsync(p, world.getSpawnLocation());
+        } catch (UnsupportedOperationException e) {
+            p.teleportAsync(world.getSpawnLocation());
+        }
 
-        PaperLib.teleportAsync(p, world.getSpawnLocation());
 
         PlanetaryWorld planetaryWorld = Galactifun.worldManager().getWorld(world);
         if (planetaryWorld != null && KnowledgeLevel.get(p, planetaryWorld) == KnowledgeLevel.NONE) {

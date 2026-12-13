@@ -3,7 +3,7 @@ plugins {
     id("com.gradleup.shadow") version "9.3.0"
     id("io.freefair.lombok") version "9.8.2"
     id("net.minecrell.plugin-yml.bukkit") version "0.6.0"
-    id("xyz.jpenilla.run-paper") version "2.2.0"
+    //id("xyz.jpenilla.run-paper") version "2.2.0"
 }
 
 repositories {
@@ -19,6 +19,8 @@ dependencies {
     compileOnly("io.github.TheBusyBiscuit:Slimefun4:RC-37")
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
     compileOnly("org.apache.commons:commons-lang3:3.12.0")
+    compileOnly("org.projectlombok:lombok:1.18.48")
+    annotationProcessor("org.projectlombok:lombok:1.18.48")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
