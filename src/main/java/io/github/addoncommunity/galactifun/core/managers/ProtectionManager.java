@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import javax.annotation.Nonnull;
 
@@ -22,10 +24,10 @@ public final class ProtectionManager {
     private final Map<BlockPosition, Map<AtmosphericEffect, Integer>> protectedBlocks =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    private final Set<BlockPosition> oxygen = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final Map<BlockPosition, ProtectionArea> protectionAreas = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<BlockPosition, OxygenArea> oxygenAreas = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final long AREA_LIFETIME = java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+    private final Set<BlockPosition> oxygen = ConcurrentHashMap.newKeySet();
+    private final Map<BlockPosition, ProtectionArea> protectionAreas = new ConcurrentHashMap<>();
+    private final Map<BlockPosition, OxygenArea> oxygenAreas = new ConcurrentHashMap<>();
+    private static final long AREA_LIFETIME = TimeUnit.SECONDS.toNanos(15);
 
     @Nonnull
     public Map<AtmosphericEffect, Integer> protectionsAt(@Nonnull Location l) {
@@ -53,7 +55,6 @@ public final class ProtectionManager {
      * @deprecated for internal use only
      */
     @Deprecated
-    @SuppressWarnings("DeprecatedIsStillUsed")
     public void clearProtectedBlocks() {
         this.protectedBlocks.clear();
         this.protectionAreas.clear();
@@ -97,7 +98,6 @@ public final class ProtectionManager {
      * @deprecated for internal use only
      */
     @Deprecated
-    @SuppressWarnings("DeprecatedIsStillUsed")
     public void clearOxygenBlocks() {
         this.oxygen.clear();
         this.oxygenAreas.clear();

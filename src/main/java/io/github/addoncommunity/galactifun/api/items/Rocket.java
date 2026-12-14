@@ -15,6 +15,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -25,17 +26,16 @@ import org.bukkit.block.data.Rotatable;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Vector;
+import org.bukkit.util.Transformation;
 
 import io.github.addoncommunity.galactifun.Galactifun;
 import io.github.addoncommunity.galactifun.api.worlds.PlanetaryWorld;
@@ -223,21 +223,21 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
         }).open(p);
     }
 
+    private static final int ASCENT_TICKS = 60;
+
     private void launch(Player p, Block rocket, ItemStack fuelLeft, PlanetaryWorld destination, final Block destBlock) {
         BSUtils.addBlockInfo(rocket, "isLaunching", true);
 
         World playerWorld = rocket.getWorld();
-        Block pad = rocket.getRelative(BlockFace.DOWN);
+        Location nozzle = rocket.getLocation().add(0.5, 0.1, 0.5);
         int[] times = {0};
         FoliaScheduler.runAtLocationTimer(Galactifun.getInstance(), rocket.getLocation(), cancel -> {
-                if (times[0]++ < 20) {
-                    for (BlockFace face : Util.SURROUNDING_FACES) {
-                        Block block = pad.getRelative(face);
-                        playerWorld.spawnParticle(getLaunchParticles(), block.getLocation(), 100, 0.5, 0.5, 0.5);
-                    }
-                } else {
-                    cancel.run();
-                }
+            int step = times[0]++;
+            playerWorld.spawnParticle(Particle.CLOUD, nozzle, 6 + step, 0.55, 0.08, 0.55, 0.03);
+            if (step >= 14 && step % 2 == 0) {
+                playerWorld.playSound(nozzle, Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1 + (step - 14) * 0.15f);
+            }
+            if (step == 19) cancel.run();
         }, 1, 10);
 
         RandomizedSet<String> launchMessages = new RandomizedSet<>(LAUNCH_MESSAGES);
@@ -292,38 +292,45 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
                 }
                 FoliaScheduler.runAtLocation(Galactifun.getInstance(), rocket.getLocation(), () -> {
 
-            launchPassengers(rocket.getLocation(), destBlock.getLocation().add(0, 1, 0), destination);
-
-            // launch animation
-            {
-                Location rocketLocation = rocket.getLocation().add(0.5, -1, 0.5);
-                ArmorStand armorStand = rocketLocation.getWorld().spawn(rocketLocation, ArmorStand.class);
-
-                Skull skull = sourceState;
-                ItemStack stack = new ItemStack(skull.getType());
-                stack.editMeta(meta -> ((SkullMeta) meta).setPlayerProfile(skull.getPlayerProfile()));
-
-                armorStand.getEquipment().setHelmet(stack);
-                armorStand.setInvisible(true);
-                armorStand.setInvulnerable(true);
-                armorStand.setMarker(false);
-                armorStand.setBasePlate(false);
-
-                int[] animationTicks = {0};
-                FoliaScheduler.runAtEntityTimer(Galactifun.getInstance(), armorStand, cancel -> {
-                        int i = ++animationTicks[0];
-                        armorStand.setVelocity(new Vector(0, 0.8 + i / 10D, 0));
-                        rocketLocation.getWorld().spawnParticle(getLaunchParticles(), armorStand.getLocation(), 10);
-                        if (i > 40) {
-                            armorStand.remove();
-                            cancel.run();
-                        }
-                }, 1, 8);
-            }
-
+                    launchPassengers(rocket.getLocation(), destBlock.getLocation().add(0, 1, 0), destination);
+                    animateAscent(nozzle);
                 });
             });
         }, 200);
+    }
+
+    private void animateAscent(Location nozzle) {
+        World world = nozzle.getWorld();
+        ItemDisplay display = world.spawn(nozzle.clone().add(0, 0.6, 0), ItemDisplay.class, model -> {
+            model.setPersistent(false);
+            model.setInvulnerable(true);
+            model.setItemStack(getItem().clone());
+            model.setInterpolationDuration(2);
+            Transformation pose = model.getTransformation();
+            pose.getScale().set(2.4f);
+            model.setTransformation(pose);
+        });
+        world.playSound(nozzle, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 3, 0.55f);
+        world.spawnParticle(Particle.CLOUD, nozzle, 80, 1, 0.15, 1, 0.12);
+        int[] ticks = {0};
+        FoliaScheduler.runAtEntityTimer(Galactifun.getInstance(), display, cancel -> {
+            int t = ticks[0] += 2;
+            if (t > ASCENT_TICKS) {
+                cancel.run();
+                display.remove();
+                return;
+            }
+            float height = 0.018f * t * t;
+            Transformation pose = display.getTransformation();
+            pose.getTranslation().set(0, height, 0);
+            display.setInterpolationDelay(0);
+            display.setTransformation(pose);
+            Location exhaust = nozzle.clone().add(0, 0.018 * (t - 2) * (t - 2), 0);
+            world.spawnParticle(Particle.FLAME, exhaust, 14, 0.14, 0.35, 0.14, 0.03);
+            world.spawnParticle(getLaunchParticles(), exhaust, 8, 0.25, 0.45, 0.25, 0.02);
+            world.spawnParticle(Particle.CLOUD, exhaust.add(0, -0.7, 0), 10, 0.32, 0.55, 0.32, 0.04);
+            if (t % 12 == 0) world.playSound(exhaust, Sound.ITEM_FIRECHARGE_USE, 2, 0.6f + t / 100f);
+        }, 1, 2);
     }
 
     private void launchPassengers(Location source, Location target, PlanetaryWorld destination) {
@@ -341,6 +348,9 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
                         FoliaScheduler.runAtEntity(Galactifun.getInstance(), entity, () -> {
                             if (!entity.isValid() || entity.getWorld() != world
                                     || entity.getLocation().distanceSquared(source) > 25) return;
+                            FoliaScheduler.runAtEntityLater(Galactifun.getInstance(), entity, () -> {
+                            if (!entity.isValid() || entity.isDead() || entity.getWorld() != world
+                                    || entity.getLocation().distanceSquared(source) > 25) return;
                             if (entity instanceof Player) {
                                 entity.setMetadata("CanTpAlienWorld", new FixedMetadataValue(Galactifun.instance(), true));
                             }
@@ -354,6 +364,7 @@ public abstract class Rocket extends SlimefunItem implements RecipeDisplayItem {
                                     passenger.sendMessage(ChatColor.RED + "Teleport failed. Your cargo is at the destination.");
                                 }
                             }));
+                            }, ASCENT_TICKS);
                         });
                     }
                 });

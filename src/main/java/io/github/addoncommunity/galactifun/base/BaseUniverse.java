@@ -30,6 +30,7 @@ import io.github.addoncommunity.galactifun.base.universe.earth.Earth;
 import io.github.addoncommunity.galactifun.base.universe.earth.EarthOrbit;
 import io.github.addoncommunity.galactifun.base.universe.earth.TheMoon;
 import io.github.addoncommunity.galactifun.base.universe.jupiter.Europa;
+import io.github.addoncommunity.galactifun.base.universe.jupiter.Ganymede;
 import io.github.addoncommunity.galactifun.base.universe.jupiter.Io;
 import io.github.addoncommunity.galactifun.base.universe.saturn.Enceladus;
 import io.github.addoncommunity.galactifun.base.universe.saturn.Titan;
@@ -110,6 +111,20 @@ public final class BaseUniverse {
             DayCycle.ETERNAL_NIGHT,
             Atmosphere.NONE,
             Gravity.metersPerSec(1.315)
+    );
+    public static final AlienWorld GANYMEDE = new Ganymede(
+            "&bGanymede",
+            PlanetaryType.FROZEN,
+            Orbit.kilometers(1_070_400L, 7),
+            JUPITER,
+            new ItemStack(Material.BLUE_ICE),
+            DayCycle.days(7),
+            new AtmosphereBuilder()
+                    .setPressure(0)
+                    .addEffect(AtmosphericEffect.COLD, 4)
+                    .addEffect(AtmosphericEffect.RADIATION, 2)
+                    .build(),
+            Gravity.metersPerSec(1.428)
     );
     public static final PlanetaryObject SATURN = new PlanetaryObject(
             "Saturn",
@@ -245,6 +260,7 @@ public final class BaseUniverse {
         CERES.register(galactifun);
         IO.register(galactifun);
         EUROPA.register(galactifun);
+        GANYMEDE.register(galactifun);
         EARTH.register(galactifun);
         EARTH_ORBIT.register(galactifun);
         ENCALADUS.register(galactifun);

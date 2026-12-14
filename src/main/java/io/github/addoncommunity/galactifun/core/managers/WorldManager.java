@@ -90,6 +90,7 @@ public final class WorldManager implements Listener {
     private final Map<UUID, Integer> respawnTimes = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> lastDeaths = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> oxygenDamage = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Set<UUID> returningFromOrbit = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private final Galactifun galactifun;
 
@@ -472,6 +473,18 @@ public final class WorldManager implements Listener {
         if (world instanceof OrbitWorld orbitWorld && orbitWorld.getPlanet() instanceof PlanetaryWorld planet) {
             e.setCancelled(true);
             Location l = e.getEntity().getLocation();
+            if (planet instanceof Earth && e.getEntity() instanceof Player player) {
+                UUID id = player.getUniqueId();
+                if (!returningFromOrbit.add(id)) return;
+                Location target = new Location(planet.world(), l.getX(), 1000, l.getZ(), l.getYaw(), l.getPitch());
+                try {
+                    player.teleportAsync(target).whenComplete((success, error) -> returningFromOrbit.remove(id));
+                } catch (RuntimeException failure) {
+                    returningFromOrbit.remove(id);
+                    throw failure;
+                }
+                return;
+            }
             e.getEntity().teleportAsync(new Location(
                     planet.world(),
                     l.getX(),

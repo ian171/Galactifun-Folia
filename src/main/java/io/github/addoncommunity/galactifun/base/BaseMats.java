@@ -315,7 +315,7 @@ public final class BaseMats {
         worldItem(MARS_ROCK, BaseUniverse.MARS);
         worldItem(FALLEN_METEOR, BaseUniverse.MARS);
         worldItem(DRY_ICE, BaseUniverse.MARS, BaseUniverse.TITAN, BaseUniverse.CERES);
-        worldItem(METHANE_ICE, BaseUniverse.TITAN, BaseUniverse.CERES);
+        worldItem(METHANE_ICE, BaseUniverse.TITAN, BaseUniverse.CERES, BaseUniverse.GANYMEDE);
         worldItem(SULFUR_BLOCK, BaseUniverse.VENUS, BaseUniverse.IO);
         worldItem(VENTSTONE, BaseUniverse.VENUS);
         worldItem(LASERITE_ORE, BaseUniverse.TITAN);
